@@ -4,76 +4,152 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Lobby - SpellForge Tactics</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { background-color: #0B0C10; color: #E5E5E5; }
-  </style>
+  <link rel="stylesheet" href="/css/menu.css">
 </head>
-<body class="flex items-center justify-center min-h-screen">
-  <div class="bg-[#1F2833] rounded-xl p-8 w-full max-w-md text-center border-2 border-transparent hover:border-[#A855F7] transition-shadow shadow-lg" style="box-shadow: 0 0 15px #A855F7;">
-    <h1 class="text-3xl font-bold text-white mb-2">SpellForge Tactics</h1>
-    <h2 class="text-xl text-gray-300 mb-4">Welcome, <%= username %>!</h2>
-    <!-- Stats Panel -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-      <div class="bg-[#FF2E63] rounded-lg p-3 text-white">
-        <p class="text-sm">Trophies</p>
-        <p class="text-2xl font-semibold"><%= trophies %></p>
+<body class="sf-menu-body">
+  <main class="sf-menu-shell">
+    <!-- Top Player Header -->
+    <header class="sf-lobby-top">
+      <div class="sf-lobby-player">
+        <span class="sf-lobby-player-label">Wizard</span>
+        <span class="sf-lobby-username"><%= username %></span>
       </div>
-      <div class="bg-[#3B82F6] rounded-lg p-3 text-white">
-        <p class="text-sm">Wins</p>
-        <p class="text-2xl font-semibold"><%= wins %></p>
+
+      <div class="sf-currency-group">
+        <div class="sf-counter sf-counter--trophy" aria-label="Trophies">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+            <path d="M6 6H3v2a3 3 0 0 0 3 3"/>
+            <path d="M18 6h3v2a3 3 0 0 1-3 3"/>
+            <path d="M12 15v4"/>
+            <path d="M8 20h8"/>
+          </svg>
+          <span><%= trophies %></span>
+        </div>
+
+        <div class="sf-counter sf-counter--gold" aria-label="Gold">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+            <polygon points="12,7 15,12 12,17 9,12" fill="#fef3c7"/>
+          </svg>
+          <span><%= gold %></span>
+        </div>
       </div>
-      <div class="bg-[#3B82F6] rounded-lg p-3 text-white">
-        <p class="text-sm">Losses</p>
-        <p class="text-2xl font-semibold"><%= losses %></p>
+    </header>
+
+    <!-- Center Home Showcase -->
+    <section class="sf-lobby-main" aria-label="Game home">
+      <div class="sf-lobby-hero">
+        <h1 class="sf-lobby-title">SpellForge Tactics</h1>
+
+        <div class="sf-lobby-mage-stage" aria-hidden="true">
+          <svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="lm_aura" cx="50%" cy="54%" r="48%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+                <stop offset="55%" stop-color="#a855f7" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="lm_robe" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2563eb"/>
+                <stop offset="55%" stop-color="#1e3a8a"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </linearGradient>
+              <linearGradient id="lm_trim" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7dd3fc"/>
+                <stop offset="100%" stop-color="#0284c7"/>
+              </linearGradient>
+              <radialGradient id="lm_orb" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="50%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="100" cy="112" r="88" fill="url(#lm_aura)"/>
+            <ellipse cx="96" cy="190" rx="64" ry="13" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.55"/>
+            <ellipse cx="96" cy="190" rx="46" ry="9" fill="#090c18" opacity="0.82"/>
+            <path d="M52 186 L66 102 L116 102 L132 186 Z" fill="url(#lm_robe)" stroke="#0f172a" stroke-width="2"/>
+            <path d="M70 186 L82 104 L100 104 L112 186 Z" fill="#172554"/>
+            <path d="M88 104 L95 104 L100 186 L82 186 Z" fill="url(#lm_trim)" opacity="0.88"/>
+            <path d="M58 110 Q90 92 122 108 L140 128 Q116 132 102 120 L66 132 Z" fill="#1d4ed8" stroke="#7dd3fc" stroke-width="1.6"/>
+            <path d="M60 84 Q56 54 90 36 L114 16 L108 48 Q126 58 122 86 Z" fill="#1e40af" stroke="#7dd3fc" stroke-width="1.6"/>
+            <ellipse cx="98" cy="74" rx="18" ry="19" fill="#0c1222"/>
+            <circle cx="96" cy="72" r="3.8" fill="#7dd3fc"/>
+            <circle cx="108" cy="72" r="3.5" fill="#38bdf8"/>
+            <path d="M114 114 L144 102 L149 114 L118 126 Z" fill="#1d4ed8"/>
+            <line x1="158" y1="184" x2="142" y2="50" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
+            <line x1="158" y1="184" x2="142" y2="50" stroke="#b45309" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="140" cy="40" r="28" fill="url(#lm_orb)"/>
+            <polygon points="140,18 152,40 140,62 128,40" fill="#bae6fd" stroke="#0284c7" stroke-width="1.6"/>
+            <circle cx="140" cy="40" r="6" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <div class="sf-record-strip" aria-label="Match record">
+          <span class="sf-record-win">Wins: <%= wins %></span>
+          <span class="sf-record-sep">|</span>
+          <span class="sf-record-loss">Losses: <%= losses %></span>
+        </div>
       </div>
-      <div class="bg-amber-500 rounded-lg p-3 text-white">
-        <p class="text-sm">Gold</p>
-        <p class="text-2xl font-semibold"><%= gold %></p>
+
+      <div class="sf-lobby-actions">
+        <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
+          Battle
+        </button>
+        <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
+          Practice vs Bot
+        </button>
       </div>
-    </div>
-    <button id="findMatchBtn" class="bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-4 rounded transition-colors mb-3 w-full">
-      Find Match
-    </button>
-    <button id="practiceBtn" class="bg-[#3B82F6] hover:bg-[#2563EB] text-white font-bold py-2 px-4 rounded transition-colors mb-4 w-full">
-      Practice vs Bot
-    </button>
-    <div class="flex justify-between text-sm">
-      <a href="/leaderboard" class="text-[#A855F7] hover:underline">Leaderboard</a>
-      <a href="/logout" class="text-[#A855F7] hover:underline">Logout</a>
-    </div>
-  </div>
+    </section>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="sf-bottom-nav" aria-label="Main navigation">
+      <a href="/lobby" class="sf-nav-item is-active" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"/>
+          <path d="M5 9.5V20h14V9.5"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/leaderboard" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+          <path d="M12 15v5"/>
+          <path d="M8 20h8"/>
+        </svg>
+        <span>Leaderboard</span>
+      </a>
+      <a href="/logout" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Logout</span>
+      </a>
+    </nav>
+  </main>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const currentUserId = <%= JSON.stringify(userId) %>;
-    const currentUsername = "<%= username %>";
-
     const findMatchBtn = document.getElementById('findMatchBtn');
     const practiceBtn = document.getElementById('practiceBtn');
 
     function disableMatchButtons() {
       findMatchBtn.disabled = true;
       practiceBtn.disabled = true;
-      findMatchBtn.classList.add('opacity-50', 'cursor-not-allowed');
-      practiceBtn.classList.add('opacity-50', 'cursor-not-allowed');
     }
 
     findMatchBtn.addEventListener('click', () => {
       disableMatchButtons();
       findMatchBtn.textContent = 'Searching for opponent...';
-
-      socket.emit('JOIN_QUEUE', {
-        userId: currentUserId,
-        username: currentUsername
-      });
+      socket.emit('JOIN_QUEUE');
     });
 
     practiceBtn.addEventListener('click', () => {
       disableMatchButtons();
       practiceBtn.textContent = 'Starting practice...';
-
       socket.emit('JOIN_PRACTICE');
     });
 

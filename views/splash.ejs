@@ -1,62 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>SpellForge Tactics</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body {
-      background-color: #0B0C10;
-      color: #E5E5E5;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-    }
-
-    .title {
-      font-size: 3rem;
-      font-weight: bold;
-      color: #FFFFFF;
-    }
-
-    .subtitle {
-      font-size: 1.25rem;
-      color: #A855F7;
-      text-shadow: 0 0 5px #A855F7;
-      margin-top: 0.5rem;
-    }
-
-    .spinner {
-      margin-top: 1.5rem;
-      border: 4px solid #1F2833;
-      border-top: 4px solid #A855F7;
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="/css/menu.css">
 </head>
-
-<body>
-  <div class="title">SpellForge Tactics</div>
-  <div class="subtitle">Created by Yashswani Soni</div>
-  <div class="spinner"></div>
+<body class="sf-menu-body">
+  <main class="sf-menu-shell sf-menu-shell--center">
+    <div class="sf-splash">
+      <svg class="sf-splash-crest" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="sp_glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.7"/>
+            <stop offset="55%" stop-color="#a855f7" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="sp_gem" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#7dd3fc"/>
+            <stop offset="50%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#ff2e63"/>
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="56" fill="url(#sp_glow)"/>
+        <polygon points="60,10 100,60 60,110 20,60" fill="rgba(17,22,42,0.85)" stroke="#d8b4fe" stroke-width="3"/>
+        <polygon points="60,26 84,60 60,94 36,60" fill="url(#sp_gem)"/>
+        <polygon points="60,40 72,60 60,80 48,60" fill="#ffffff" opacity="0.85"/>
+      </svg>
+      <h1 class="sf-splash-title">SpellForge Tactics</h1>
+      <p class="sf-splash-subtitle">Created by Yashswani Soni</p>
+      <div class="sf-spinner" role="status" aria-label="Loading"></div>
+    </div>
+  </main>
 
   <script>
     setTimeout(() => {
       window.location.href = "<%= redirectTo %>";
-    }, 4000);
+    }, 1500);
   </script>
 </body>
-
 </html>
