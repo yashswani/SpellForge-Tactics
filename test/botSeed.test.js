@@ -15,10 +15,12 @@ const {
 
 const CARD_BY_ID = new Map(ALL_CARDS.map((c) => [c.id, c]));
 
-test('40 unique valid usernames with no bot/AI/practice/Yashi names', () => {
+test('70+ unique valid usernames with no bot/AI/practice/Yashi names', () => {
   assert.equal(BOT_USERNAMES.length, BOT_COUNT);
+  const allNames = [...BOT_USERNAMES, ...BACKUP_USERNAMES];
+  assert.ok(allNames.length >= 70, `Expected at least 70 names, got ${allNames.length}`);
   const lowerSet = new Set();
-  for (const name of [...BOT_USERNAMES, ...BACKUP_USERNAMES]) {
+  for (const name of allNames) {
     assert.equal(isValidBotUsername(name), true, `Invalid bot name: ${name}`);
     const lower = name.toLowerCase();
     assert.equal(lowerSet.has(lower), false, `Duplicate bot name: ${name}`);

@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "test": "node --test",
     "migrate": "node scripts/migrate.js",
-    "seed:bots": "node scripts/seed-bots.js"
+    "seed:bots": "node scripts/seed-bots.js",
+    "rename:bots": "node scripts/rename-bots.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
