@@ -20,8 +20,8 @@
 
       <form class="sf-form" action="/login" method="POST">
         <div class="sf-field">
-          <label class="sf-label" for="username">Username</label>
-          <input id="username" class="sf-input" type="text" name="username" placeholder="Enter your wizard name" autocomplete="username" required>
+          <label class="sf-label" for="username">Email or username</label>
+          <input id="username" class="sf-input" type="text" name="username" placeholder="Enter your email or username" autocomplete="username" value="<%= values && values.username ? values.username : '' %>" required>
         </div>
 
         <div class="sf-field">

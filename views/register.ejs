@@ -21,12 +21,22 @@
       <form class="sf-form" action="/register" method="POST">
         <div class="sf-field">
           <label class="sf-label" for="username">Username</label>
-          <input id="username" class="sf-input" type="text" name="username" placeholder="Choose a wizard name" autocomplete="username" required>
+          <input id="username" class="sf-input" type="text" name="username" placeholder="Choose a wizard name" autocomplete="username" minlength="3" maxlength="50" value="<%= values && values.username ? values.username : '' %>" required>
+        </div>
+
+        <div class="sf-field">
+          <label class="sf-label" for="email">Email</label>
+          <input id="email" class="sf-input" type="email" name="email" placeholder="Enter your email address" autocomplete="email" maxlength="254" value="<%= values && values.email ? values.email : '' %>" required>
         </div>
 
         <div class="sf-field">
           <label class="sf-label" for="password">Password</label>
-          <input id="password" class="sf-input" type="password" name="password" placeholder="Create a password" autocomplete="new-password" required>
+          <input id="password" class="sf-input" type="password" name="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required>
+        </div>
+
+        <div class="sf-field">
+          <label class="sf-label" for="confirmPassword">Confirm password</label>
+          <input id="confirmPassword" class="sf-input" type="password" name="confirmPassword" placeholder="Re-enter your password" autocomplete="new-password" minlength="8" required>
         </div>
 
         <button type="submit" class="sf-btn sf-btn-primary">Register</button>
