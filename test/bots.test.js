@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { BOTS, chooseCard } = require('../game/bots');
+const { ALL_CARDS } = require('../game/cards');
 const { createPlayer, createDuel, playCard, endTurn } = require('../game/engine');
 
 const CARDS = {
@@ -167,12 +168,64 @@ test('every pair of bots finishes a match within 2000 actions', () => {
           assert.equal(result.ok, true);
           winnerId = result.winnerId;
         } else {
-          assert.equal(endTurn(duel, activeId), true);
+          const endResult = endTurn(duel, activeId);
+          assert.equal(endResult.ok, true);
+          winnerId = endResult.winnerId;
         }
         actions++;
       }
 
       assert.notEqual(winnerId, null, `${botA.key} vs ${botB.key} did not finish within 2000 actions`);
     }
+  }
+});
+
+test('bots finish matches using random 8-card decks from all 80 cards', () => {
+  let seed = 1337;
+  function rng() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  function randomDeck() {
+    const pool = [...ALL_CARDS];
+    const picked = [];
+    while (picked.length < 8) {
+      const idx = Math.floor(rng() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    return picked;
+  }
+
+  for (let match = 0; match < 8; match++) {
+    const botA = BOTS[match % BOTS.length];
+    const botB = BOTS[(match + 1) % BOTS.length];
+    const idA = `bot:${botA.key}:1`;
+    const idB = `bot:${botB.key}:2`;
+    const p1 = createPlayer({ userId: idA, username: botA.username, deck: randomDeck() });
+    const p2 = createPlayer({ userId: idB, username: botB.username, deck: randomDeck() });
+    const duel = createDuel(`rand_${match}`, p1, p2);
+    duel.phase = 'play';
+    const styleMap = { [idA]: botA.key, [idB]: botB.key };
+
+    let winnerId = null;
+    let actions = 0;
+    while (winnerId === null && actions < 2000) {
+      const activeId = duel.turnOwner;
+      duel.botKey = styleMap[activeId];
+      const cardIndex = chooseCard(duel, activeId, rng);
+      if (cardIndex !== null) {
+        const result = playCard(duel, activeId, cardIndex);
+        assert.equal(result.ok, true);
+        winnerId = result.winnerId;
+      } else {
+        const endResult = endTurn(duel, activeId);
+        assert.equal(endResult.ok, true);
+        winnerId = endResult.winnerId;
+      }
+      actions++;
+    }
+
+    assert.notEqual(winnerId, null, `Random deck match ${match} did not finish within 2000 actions`);
   }
 });

@@ -42,7 +42,7 @@ test('playCard and endTurn are rejected during toss phase and view hides opponen
 
   assert.equal(duel.phase, 'toss');
   assert.deepEqual(playCard(duel, 1, 0), { ok: false });
-  assert.equal(endTurn(duel, 1), false);
+  assert.deepEqual(endTurn(duel, 1), { ok: false });
 
   const view1 = getPlayerView(duel, 1);
   assert.equal(view1.phase, 'toss');

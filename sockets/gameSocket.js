@@ -243,10 +243,12 @@ function scheduleBotTurn(io, roomId, duel) {
         winnerId = result.winnerId;
         playedCard = result.card;
       } else {
-        endTurn(duel, botId);
+        const endResult = endTurn(duel, botId);
+        if (endResult.ok) winnerId = endResult.winnerId;
       }
     } else {
-      endTurn(duel, botId);
+      const endResult = endTurn(duel, botId);
+      if (endResult.ok) winnerId = endResult.winnerId;
     }
 
     await emitOrFinish(io, roomId, duel, winnerId, playedCard, botId);
@@ -472,16 +474,17 @@ function initGameSockets(io) {
       await emitOrFinish(io, roomId, duel, result.winnerId, result.card, socket.userId);
     });
 
-    socket.on('END_TURN', (payload) => {
+    socket.on('END_TURN', async (payload) => {
       if (!payload || typeof payload !== 'object') return;
       const { roomId } = payload;
 
       const duel = activeDuels[roomId];
       if (!duel) return;
 
-      if (!endTurn(duel, socket.userId)) return;
+      const result = endTurn(duel, socket.userId);
+      if (!result.ok) return;
 
-      emitOrFinish(io, roomId, duel, null);
+      await emitOrFinish(io, roomId, duel, result.winnerId);
     });
 
     socket.on('disconnect', () => {

@@ -1,26 +1,57 @@
 const { DEFAULT_DECK } = require('./cards');
 
+function applyDamageWithShield(target, amount) {
+  let dmg = amount;
+  if (target.shield > 0) {
+    if (target.shield >= dmg) {
+      target.shield -= dmg;
+      dmg = 0;
+    } else {
+      dmg -= target.shield;
+      target.shield = 0;
+    }
+  }
+  const prevHp = target.hp;
+  if (dmg > 0) {
+    target.hp = Math.max(0, target.hp - dmg);
+  }
+  return prevHp - target.hp;
+}
+
 const CARD_EFFECTS = {
   DAMAGE(card, player, opponent) {
-    let dmg = card.value;
-    if (opponent.shield > 0) {
-      if (opponent.shield >= dmg) {
-        opponent.shield -= dmg;
-        dmg = 0;
-      } else {
-        dmg -= opponent.shield;
-        opponent.shield = 0;
-      }
-    }
-    if (dmg > 0) {
-      opponent.hp = Math.max(0, opponent.hp - dmg);
-    }
+    applyDamageWithShield(opponent, card.value);
   },
   HEAL(card, player) {
     player.hp = Math.min(player.maxHp, player.hp + card.value);
   },
   SHIELD(card, player) {
     player.shield += card.value;
+  },
+  PIERCE(card, player, opponent) {
+    opponent.hp = Math.max(0, opponent.hp - card.value);
+  },
+  DRAIN(card, player, opponent) {
+    const hpRemoved = applyDamageWithShield(opponent, card.value);
+    if (hpRemoved > 0) {
+      player.hp = Math.min(player.maxHp, player.hp + hpRemoved);
+    }
+  },
+  BURN(card, player, opponent) {
+    const existing = opponent.burn ? opponent.burn.damage : 0;
+    opponent.burn = {
+      damage: Math.max(existing, card.value),
+      turnsRemaining: 3
+    };
+  },
+  DRAW(card, player) {
+    for (let i = 0; i < card.value; i++) {
+      drawCardForPlayer(player);
+    }
+  },
+  MANA(card, player) {
+    player.mana = Math.min(10, player.mana + card.value);
+    player.manaCardPlayedThisTurn = true;
   }
 };
 
@@ -34,7 +65,7 @@ function shuffleDeck(deck = DEFAULT_DECK) {
   return cloned;
 }
 
-// Fisher‑Yates shuffle without deck doubling – used for reshuffling discard piles
+// Fisher-Yates shuffle without deck doubling - used for reshuffling discard piles
 function shuffleArray(arr) {
   const cloned = JSON.parse(JSON.stringify(arr));
   for (let i = cloned.length - 1; i > 0; i--) {
@@ -44,8 +75,8 @@ function shuffleArray(arr) {
   return cloned;
 }
 
-function createPlayer({ userId, username, socketId = null }) {
-  const deck = shuffleDeck();
+function createPlayer({ userId, username, socketId = null, deck: sourceDeck = DEFAULT_DECK }) {
+  const deck = shuffleDeck(sourceDeck);
   const hand = deck.splice(0, 3);
   return {
     userId,
@@ -56,6 +87,8 @@ function createPlayer({ userId, username, socketId = null }) {
     shield: 0,
     mana: 1,
     maxMana: 1,
+    manaCardPlayedThisTurn: false,
+    burn: null,
     hand,
     deck,
     discardPile: []
@@ -96,30 +129,55 @@ function drawCardForPlayer(player) {
   }
 }
 
+function applyBurn(player) {
+  if (!player || !player.burn || player.burn.turnsRemaining <= 0) return false;
+  applyDamageWithShield(player, player.burn.damage);
+  player.burn.turnsRemaining -= 1;
+  if (player.burn.turnsRemaining <= 0) {
+    player.burn = null;
+  }
+  return player.hp <= 0;
+}
+
 function advanceTurn(duel) {
-  const nextPlayerId = duel.playerIds.find(id => id !== duel.turnOwner);
+  const prevPlayerId = duel.turnOwner;
+  const nextPlayerId = duel.playerIds.find(id => id !== prevPlayerId);
   duel.turnOwner = nextPlayerId;
   duel.turnNumber += 1;
 
   const nextPlayer = duel.players[nextPlayerId];
   nextPlayer.maxMana = Math.min(10, nextPlayer.maxMana + 1);
   nextPlayer.mana = nextPlayer.maxMana;
+  nextPlayer.manaCardPlayedThisTurn = false;
+
+  if (applyBurn(nextPlayer)) {
+    return prevPlayerId;
+  }
 
   // Draw a card for the next player (handles reshuffle via discard pile)
   drawCardForPlayer(nextPlayer);
+  return null;
 }
 
 function hasPlayableCard(player) {
   if (!player || !player.hand || player.hand.length === 0) return false;
-  return player.hand.some(card => card.manaCost <= player.mana);
+  return player.hand.some(card => {
+    if (card.manaCost > player.mana) return false;
+    if (card.effectType === 'MANA' && player.manaCardPlayedThisTurn) return false;
+    return true;
+  });
 }
 
 function checkAndAutoPass(duel) {
   let skipCount = 0;
   while (!hasPlayableCard(duel.players[duel.turnOwner]) && skipCount < 2) {
-    advanceTurn(duel);
+    const burnWinnerId = advanceTurn(duel);
+    if (burnWinnerId !== null) {
+      return burnWinnerId;
+    }
     skipCount++;
   }
+  return null;
 }
 
 function playCard(duel, userId, cardIndex) {
@@ -135,6 +193,7 @@ function playCard(duel, userId, cardIndex) {
   }
   const card = player.hand[cardIndex];
   if (player.mana < card.manaCost) return { ok: false };
+  if (card.effectType === 'MANA' && player.manaCardPlayedThisTurn) return { ok: false };
 
   const effectHandler = Object.prototype.hasOwnProperty.call(CARD_EFFECTS, card.effectType)
     ? CARD_EFFECTS[card.effectType]
@@ -161,18 +220,20 @@ function playCard(duel, userId, cardIndex) {
   }
 
   // Auto end turn if active player has no playable cards
-  checkAndAutoPass(duel);
-  return { ok: true, winnerId: null, card: playedCard };
+  const burnWinnerId = checkAndAutoPass(duel);
+  return { ok: true, winnerId: burnWinnerId, card: playedCard };
 }
 
 function endTurn(duel, userId) {
-  if (!duel) return false;
-  if (duel.phase === 'toss') return false;
-  if (duel.turnOwner !== userId) return false;
+  if (!duel) return { ok: false };
+  if (duel.phase === 'toss') return { ok: false };
+  if (duel.turnOwner !== userId) return { ok: false };
 
-  advanceTurn(duel);
-  checkAndAutoPass(duel);
-  return true;
+  let winnerId = advanceTurn(duel);
+  if (winnerId === null) {
+    winnerId = checkAndAutoPass(duel);
+  }
+  return { ok: true, winnerId };
 }
 
 function getPlayerView(duel, viewerId) {
@@ -188,6 +249,7 @@ function getPlayerView(duel, viewerId) {
       shield: p.shield,
       mana: p.mana,
       maxMana: p.maxMana,
+      burn: p.burn ? { damage: p.burn.damage, turnsRemaining: p.burn.turnsRemaining } : null,
       handCount: p.hand.length,
       deckCount: p.deck.length,
       discardCount: p.discardPile.length,

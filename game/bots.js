@@ -5,6 +5,9 @@ const BOTS = [
   { key: 'healer', username: 'Healer', style: 'healer' }
 ];
 
+const OFFENSIVE_TYPES = new Set(['DAMAGE', 'PIERCE', 'DRAIN', 'BURN']);
+const HEAL_TYPES = new Set(['HEAL', 'DRAIN']);
+
 function findHighestValue(cards) {
   let best = cards[0];
   for (let i = 1; i < cards.length; i++) {
@@ -20,6 +23,16 @@ function chooseRandom(cards, rng) {
   return cards[pick].index;
 }
 
+function isLethal(card, opponent) {
+  if (card.effectType === 'PIERCE') {
+    return card.value >= opponent.hp;
+  }
+  if (card.effectType === 'DAMAGE' || card.effectType === 'DRAIN') {
+    return card.value >= opponent.hp + opponent.shield;
+  }
+  return false;
+}
+
 function chooseCard(duel, botId, rng = Math.random) {
   if (!duel || duel.turnOwner !== botId) return null;
 
@@ -33,22 +46,25 @@ function chooseCard(duel, botId, rng = Math.random) {
     const card = bot.hand[index];
     if (card.manaCost > bot.mana) continue;
     if (card.effectType === 'HEAL' && bot.hp >= bot.maxHp) continue;
+    if (card.effectType === 'MANA' && (bot.manaCardPlayedThisTurn || bot.mana >= 10)) continue;
+    if (card.effectType === 'DRAW' && bot.deck.length === 0 && (!bot.discardPile || bot.discardPile.length === 0)) continue;
+    if (card.effectType === 'BURN' && opponent.burn && opponent.burn.damage > card.value && opponent.burn.turnsRemaining >= 3) continue;
     allowed.push({ index, card });
   }
 
   if (allowed.length === 0) return null;
 
   // Always play a lethal card if one is affordable
-  const lethalCards = allowed.filter(
-    item => item.card.effectType === 'DAMAGE' && item.card.value >= opponent.hp + opponent.shield
-  );
+  const lethalCards = allowed.filter(item => isLethal(item.card, opponent));
   if (lethalCards.length > 0) {
     return findHighestValue(lethalCards);
   }
 
-  const damageCards = allowed.filter(item => item.card.effectType === 'DAMAGE');
+  const offensiveCards = allowed.filter(item => OFFENSIVE_TYPES.has(item.card.effectType));
   const shieldCards = allowed.filter(item => item.card.effectType === 'SHIELD');
-  const healCards = allowed.filter(item => item.card.effectType === 'HEAL');
+  const healCards = allowed.filter(item => HEAL_TYPES.has(item.card.effectType));
+  const manaCards = allowed.filter(item => item.card.effectType === 'MANA');
+  const drawCards = allowed.filter(item => item.card.effectType === 'DRAW');
 
   const botEntry =
     BOTS.find(b => `bot:${b.key}` === botId) ||
@@ -63,8 +79,14 @@ function chooseCard(duel, botId, rng = Math.random) {
   }
 
   if (style === 'aggressor') {
-    if (damageCards.length > 0) {
-      return findHighestValue(damageCards);
+    if (manaCards.length > 0 && bot.hand.some(c => c.manaCost > bot.mana)) {
+      return findHighestValue(manaCards);
+    }
+    if (offensiveCards.length > 0) {
+      return findHighestValue(offensiveCards);
+    }
+    if (drawCards.length > 0) {
+      return findHighestValue(drawCards);
     }
     return findHighestValue(allowed);
   }
@@ -73,8 +95,8 @@ function chooseCard(duel, botId, rng = Math.random) {
     if (bot.shield < 30 && shieldCards.length > 0) {
       return findHighestValue(shieldCards);
     }
-    if (damageCards.length > 0) {
-      return findHighestValue(damageCards);
+    if (offensiveCards.length > 0) {
+      return findHighestValue(offensiveCards);
     }
     return findHighestValue(allowed);
   }
@@ -83,8 +105,8 @@ function chooseCard(duel, botId, rng = Math.random) {
     if (bot.maxHp - bot.hp >= 25 && healCards.length > 0) {
       return findHighestValue(healCards);
     }
-    if (damageCards.length > 0) {
-      return findHighestValue(damageCards);
+    if (offensiveCards.length > 0) {
+      return findHighestValue(offensiveCards);
     }
     return findHighestValue(allowed);
   }

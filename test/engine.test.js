@@ -49,7 +49,7 @@ test('playCard and endTurn reject when it is not your turn without mutating stat
   const snapshot = JSON.stringify(duel);
 
   assert.deepEqual(playCard(duel, 2, 0), { ok: false });
-  assert.equal(endTurn(duel, 2), false);
+  assert.deepEqual(endTurn(duel, 2), { ok: false });
   assert.equal(JSON.stringify(duel), snapshot);
 });
 
@@ -197,8 +197,146 @@ test('getPlayerView hides opponent hand, both decks, discard piles, and socketId
   assert.equal(view.players[2].handCount, duel.players[2].hand.length);
   assert.equal(view.players[2].deckCount, duel.players[2].deck.length);
   assert.equal(view.players[2].discardCount, 0);
+  assert.equal(view.players[1].burn, null);
+  assert.equal(view.players[2].burn, null);
 
   view.players[1].hand[0].name = 'MUTATED';
   view.playerIds.push(999);
   assert.equal(JSON.stringify(duel), before);
+});
+
+test('PIERCE ignores shields', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  const p2 = duel.players[2];
+  const card = { id: 14, name: 'Brine Needle', element: 'WATER', manaCost: 2, effectType: 'PIERCE', value: 14 };
+  p1.mana = 5;
+  p1.hand = [card, { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }];
+  p2.shield = 50;
+  p2.hp = 100;
+
+  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null, card });
+  assert.equal(p2.shield, 50);
+  assert.equal(p2.hp, 86);
+});
+
+test('DRAIN heals only by actual HP removed after shield absorption', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  const p2 = duel.players[2];
+  const card = { id: 18, name: 'Riptide Sip', element: 'WATER', manaCost: 2, effectType: 'DRAIN', value: 12 };
+  p1.hp = 70;
+  p1.mana = 5;
+  p1.hand = [card, { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }];
+  p2.shield = 5;
+  p2.hp = 100;
+
+  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null, card });
+  assert.equal(p2.shield, 0);
+  assert.equal(p2.hp, 93);
+  assert.equal(p1.hp, 77);
+});
+
+test('DRAW respects hand limit of 5 and MANA allows only one per turn capped at 10', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  p1.mana = 8;
+  p1.hand = [
+    { id: 22, name: 'Spring Tide', element: 'WATER', manaCost: 2, effectType: 'DRAW', value: 3 },
+    { id: 29, name: 'Blaze Surge', element: 'FIRE', manaCost: 2, effectType: 'MANA', value: 4 },
+    { id: 13, name: 'Cinder Spark', element: 'FIRE', manaCost: 1, effectType: 'MANA', value: 2 },
+    { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }
+  ];
+
+  assert.equal(playCard(duel, 1, 0).ok, true);
+  assert.equal(p1.hand.length, 5);
+
+  assert.equal(playCard(duel, 1, 0).ok, true);
+  assert.equal(p1.mana, 8);
+  assert.deepEqual(playCard(duel, 1, 0), { ok: false });
+});
+
+test('BURN keeps higher damage, resets to 3 turns, is absorbed by shield, exposes in view, and can win on turn start', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  const p2 = duel.players[2];
+  p1.mana = 10;
+  p1.hand = [
+    { id: 9, name: 'Ember Dart', element: 'FIRE', manaCost: 1, effectType: 'BURN', value: 4 },
+    { id: 17, name: 'Searing Brand', element: 'FIRE', manaCost: 2, effectType: 'BURN', value: 7 },
+    { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }
+  ];
+  p2.shield = 5;
+  p2.hp = 6;
+  p2.hand = [{ id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }];
+
+  assert.equal(playCard(duel, 1, 0).ok, true);
+  p2.burn.turnsRemaining = 1;
+  assert.equal(playCard(duel, 1, 0).ok, true);
+  assert.deepEqual(p2.burn, { damage: 7, turnsRemaining: 3 });
+
+  const view = getPlayerView(duel, 1);
+  assert.deepEqual(view.players[2].burn, { damage: 7, turnsRemaining: 3 });
+
+  assert.deepEqual(endTurn(duel, 1), { ok: true, winnerId: null });
+  assert.equal(p2.shield, 0);
+  assert.equal(p2.hp, 4);
+  assert.equal(p2.burn.turnsRemaining, 2);
+
+  assert.deepEqual(endTurn(duel, 2), { ok: true, winnerId: null });
+  assert.deepEqual(endTurn(duel, 1), { ok: true, winnerId: 1 });
+  assert.equal(p2.hp, 0);
+});
+
+test('playCard reports winnerId when auto-pass triggers lethal burn on opponent', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  const p2 = duel.players[2];
+
+  const burnCard = { id: 9, name: 'Ember Dart', element: 'FIRE', manaCost: 1, effectType: 'BURN', value: 4 };
+  p1.mana = 1;
+  p1.hand = [burnCard];
+  p2.hp = 3;
+  p2.shield = 0;
+
+  const result = playCard(duel, 1, 0);
+  assert.deepEqual(result, { ok: true, winnerId: 1, card: burnCard });
+  assert.equal(p2.hp, 0);
+});
+
+test('second MANA card in the same turn is rejected without mutating state and allowed next turn', () => {
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  const p1 = duel.players[1];
+  const p2 = duel.players[2];
+
+  const surge1 = { id: 13, name: 'Cinder Spark', element: 'FIRE', manaCost: 1, effectType: 'MANA', value: 2 };
+  const surge2 = { id: 16, name: 'Gale Blink', element: 'AIR', manaCost: 1, effectType: 'MANA', value: 2 };
+  const filler = { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 };
+
+  p1.mana = 2;
+  p1.maxMana = 2;
+  p1.hand = [surge1, surge2, filler];
+  p2.hand = [filler];
+
+  assert.equal(playCard(duel, 1, 0).ok, true);
+  assert.equal(p1.mana, 3);
+  assert.equal(p1.manaCardPlayedThisTurn, true);
+
+  const beforeReject = JSON.stringify(duel);
+  assert.deepEqual(playCard(duel, 1, 0), { ok: false });
+  assert.equal(JSON.stringify(duel), beforeReject);
+
+  assert.deepEqual(endTurn(duel, 1), { ok: true, winnerId: null });
+  assert.deepEqual(endTurn(duel, 2), { ok: true, winnerId: null });
+
+  assert.equal(p1.manaCardPlayedThisTurn, false);
+  const nextIdx = p1.hand.findIndex(c => c.effectType === 'MANA');
+  assert.notEqual(nextIdx, -1);
+  assert.equal(playCard(duel, 1, nextIdx).ok, true);
 });
