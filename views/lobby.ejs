@@ -96,6 +96,9 @@
         <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
           Battle
         </button>
+        <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost" hidden>
+          Cancel
+        </button>
         <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
           Practice vs Bot
         </button>
@@ -141,6 +144,7 @@
   <script>
     const socket = io();
     const findMatchBtn = document.getElementById('findMatchBtn');
+    const cancelQueueBtn = document.getElementById('cancelQueueBtn');
     const practiceBtn = document.getElementById('practiceBtn');
 
     function disableMatchButtons() {
@@ -148,14 +152,28 @@
       practiceBtn.disabled = true;
     }
 
+    function resetMatchButtons() {
+      findMatchBtn.disabled = false;
+      practiceBtn.disabled = false;
+      findMatchBtn.textContent = 'Battle';
+      cancelQueueBtn.hidden = true;
+    }
+
     findMatchBtn.addEventListener('click', () => {
       disableMatchButtons();
       findMatchBtn.textContent = 'Searching for opponent...';
+      cancelQueueBtn.hidden = false;
       socket.emit('JOIN_QUEUE');
+    });
+
+    cancelQueueBtn.addEventListener('click', () => {
+      socket.emit('LEAVE_QUEUE');
+      resetMatchButtons();
     });
 
     practiceBtn.addEventListener('click', () => {
       disableMatchButtons();
+      cancelQueueBtn.hidden = true;
       practiceBtn.textContent = 'Starting practice...';
       socket.emit('JOIN_PRACTICE');
     });

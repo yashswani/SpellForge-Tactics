@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DEFAULT_DECK } = require('../game/cards');
 const {
+  SUDDEN_DEATH_TURN,
+  getSuddenDeathDamage,
   shuffleDeck,
   createPlayer,
   createDuel,
@@ -179,8 +181,9 @@ test('getPlayerView hides opponent hand, both decks, discard piles, and socketId
 
   const view = getPlayerView(duel, 1);
   assert.notEqual(view, duel);
-  assert.deepEqual(Object.keys(view).sort(), ['manaCardUsed', 'phase', 'playerIds', 'players', 'roomId', 'toss', 'turnNumber', 'turnOwner']);
+  assert.deepEqual(Object.keys(view).sort(), ['manaCardUsed', 'phase', 'playerIds', 'players', 'roomId', 'suddenDeathDamage', 'toss', 'turnNumber', 'turnOwner']);
   assert.equal(view.manaCardUsed, false);
+  assert.equal(view.suddenDeathDamage, 0);
   assert.equal(view.phase, 'toss');
   assert.deepEqual(view.toss, { myPick: null, remainingMs: 0 });
 
@@ -343,4 +346,38 @@ test('second MANA card in the same turn is rejected without mutating state and a
   const nextIdx = p1.hand.findIndex(c => c.effectType === 'MANA');
   assert.notEqual(nextIdx, -1);
   assert.equal(playCard(duel, 1, nextIdx).ok, true);
+});
+
+test('sudden death starts at turn 40, rises by 5 every 2 turns, ignores shields, and can win', () => {
+  assert.equal(SUDDEN_DEATH_TURN, 40);
+  assert.equal(getSuddenDeathDamage(39), 0);
+  assert.equal(getSuddenDeathDamage(40), 5);
+  assert.equal(getSuddenDeathDamage(41), 5);
+  assert.equal(getSuddenDeathDamage(42), 10);
+  assert.equal(getSuddenDeathDamage(43), 10);
+  assert.equal(getSuddenDeathDamage(44), 15);
+
+  const duel = makeTestDuel();
+  duel.phase = 'play';
+  duel.turnNumber = 39;
+  duel.turnOwner = 1;
+  duel.players[1].hand = [{ id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }];
+  duel.players[2].hand = [{ id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }];
+  duel.players[2].hp = 50;
+  duel.players[2].shield = 40;
+
+  assert.deepEqual(endTurn(duel, 1), { ok: true, winnerId: null });
+  assert.equal(duel.turnNumber, 40);
+  assert.equal(duel.players[2].shield, 40);
+  assert.equal(duel.players[2].hp, 45);
+  assert.equal(getPlayerView(duel, 1).suddenDeathDamage, 5);
+
+  duel.turnNumber = 41;
+  duel.turnOwner = 2;
+  duel.players[1].hp = 8;
+  duel.players[1].shield = 99;
+  assert.deepEqual(endTurn(duel, 2), { ok: true, winnerId: 2 });
+  assert.equal(duel.turnNumber, 42);
+  assert.equal(duel.players[1].shield, 99);
+  assert.equal(duel.players[1].hp, 0);
 });

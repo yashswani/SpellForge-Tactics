@@ -1,5 +1,17 @@
 const { DEFAULT_DECK } = require('./cards');
 
+const SUDDEN_DEATH_TURN = 40;
+const SUDDEN_DEATH_BASE_DAMAGE = 5;
+const SUDDEN_DEATH_STEP_DAMAGE = 5;
+const SUDDEN_DEATH_STEP_TURNS = 2;
+
+function getSuddenDeathDamage(turnNumber) {
+  if (!Number.isFinite(turnNumber) || turnNumber < SUDDEN_DEATH_TURN) {
+    return 0;
+  }
+  return SUDDEN_DEATH_BASE_DAMAGE + Math.floor((turnNumber - SUDDEN_DEATH_TURN) / SUDDEN_DEATH_STEP_TURNS) * SUDDEN_DEATH_STEP_DAMAGE;
+}
+
 function applyDamageWithShield(target, amount) {
   let dmg = amount;
   if (target.shield > 0) {
@@ -55,28 +67,28 @@ const CARD_EFFECTS = {
   }
 };
 
-function shuffleDeck(deck = DEFAULT_DECK) {
+function shuffleDeck(deck = DEFAULT_DECK, rng = Math.random) {
   const doubled = [...deck, ...deck];
   const cloned = JSON.parse(JSON.stringify(doubled));
   for (let i = cloned.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
   }
   return cloned;
 }
 
 // Fisher-Yates shuffle without deck doubling - used for reshuffling discard piles
-function shuffleArray(arr) {
+function shuffleArray(arr, rng = Math.random) {
   const cloned = JSON.parse(JSON.stringify(arr));
   for (let i = cloned.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
   }
   return cloned;
 }
 
-function createPlayer({ userId, username, socketId = null, deck: sourceDeck = DEFAULT_DECK }) {
-  const deck = shuffleDeck(sourceDeck);
+function createPlayer({ userId, username, socketId = null, deck: sourceDeck = DEFAULT_DECK, rng = Math.random }) {
+  const deck = shuffleDeck(sourceDeck, rng);
   const hand = deck.splice(0, 3);
   return {
     userId,
@@ -152,6 +164,14 @@ function advanceTurn(duel) {
 
   if (applyBurn(nextPlayer)) {
     return prevPlayerId;
+  }
+
+  const suddenDeathDamage = getSuddenDeathDamage(duel.turnNumber);
+  if (suddenDeathDamage > 0) {
+    nextPlayer.hp = Math.max(0, nextPlayer.hp - suddenDeathDamage);
+    if (nextPlayer.hp <= 0) {
+      return prevPlayerId;
+    }
   }
 
   // Draw a card for the next player (handles reshuffle via discard pile)
@@ -276,6 +296,7 @@ function getPlayerView(duel, viewerId) {
     playerIds: [...duel.playerIds],
     players,
     manaCardUsed: Boolean(viewer && viewer.manaCardPlayedThisTurn),
+    suddenDeathDamage: getSuddenDeathDamage(duel.turnNumber),
     toss: {
       myPick,
       remainingMs
@@ -284,6 +305,8 @@ function getPlayerView(duel, viewerId) {
 }
 
 module.exports = {
+  SUDDEN_DEATH_TURN,
+  getSuddenDeathDamage,
   shuffleDeck,
   shuffleArray,
   advanceTurn,

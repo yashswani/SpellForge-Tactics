@@ -530,13 +530,23 @@
       const battleStatus = document.getElementById('battleStatus');
       const endTurnBtn = document.getElementById('endTurnBtn');
 
+      const suddenDeathDamage = Number(duelState.suddenDeathDamage) || 0;
+      const suddenDeathNotice = suddenDeathDamage > 0
+        ? `Sudden death: -${suddenDeathDamage} HP/turn (ignores shield)`
+        : '';
+
       if (isMyTurn) {
         turnIndicator.textContent = "YOUR TURN";
         turnIndicator.className = "sf-turn-text text-green-400";
         endTurnBtn.disabled = duelEnded;
         endTurnBtn.className = duelEnded ? "sf-end-turn-btn is-disabled" : "sf-end-turn-btn is-active";
 
-        if (!hasAffordableCard) {
+        if (suddenDeathNotice) {
+          battleStatus.textContent = !hasAffordableCard
+            ? `${suddenDeathNotice} • Press End Turn.`
+            : suddenDeathNotice;
+          battleStatus.className = "sf-battle-status font-semibold text-amber-300";
+        } else if (!hasAffordableCard) {
           battleStatus.textContent = "No playable card. Press End Turn.";
           battleStatus.className = "sf-battle-status font-semibold text-amber-300";
         } else {
@@ -550,8 +560,10 @@
         turnIndicator.className = "sf-turn-text text-yellow-400";
         endTurnBtn.disabled = true;
         endTurnBtn.className = "sf-end-turn-btn is-disabled";
-        battleStatus.textContent = "Prepare your elemental spells!";
-        battleStatus.className = "sf-battle-status";
+        battleStatus.textContent = suddenDeathNotice || "Prepare your elemental spells!";
+        battleStatus.className = suddenDeathNotice
+          ? "sf-battle-status font-semibold text-amber-300"
+          : "sf-battle-status";
       }
     }
 

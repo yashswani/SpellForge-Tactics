@@ -4,6 +4,12 @@ const { resolveDeck, pickBotDeck, getAverageLevel } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
 const {
+  findHumanPair,
+  isEligibleForBotFallback,
+  pickClosestBot,
+  getBotTurnDelayMs
+} = require('../game/matchmaking');
+const {
   TOSS_DURATION_MS,
   TOSS_REVEAL_MS,
   isValidRune,
@@ -19,15 +25,22 @@ const {
   endTurn
 } = require('../game/engine');
 
+const MATCHMAKING_TICK_MS = 500;
+
 let queue = [];
 const activeDuels = Object.create(null);
 const disconnectTimers = new Map();
 const botTimers = new Map();
 const tossTimers = new Map();
+const botPlayersByRoom = new Map();
+const busyBotIds = new Set();
 const pendingUsers = new Set();
+let matchmakingTimer = null;
+let matchmakingBusy = false;
 
-function isBotId(id) {
-  return typeof id === 'string' && id.startsWith('bot:');
+function isBotPlayer(roomId, playerId) {
+  const set = botPlayersByRoom.get(roomId);
+  return Boolean(set && set.has(playerId));
 }
 
 function clearBotTimer(roomId) {
@@ -44,10 +57,31 @@ function clearTossTimer(roomId) {
   }
 }
 
+function stopMatchmakingLoopIfEmpty() {
+  if (queue.length === 0 && matchmakingTimer !== null) {
+    clearInterval(matchmakingTimer);
+    matchmakingTimer = null;
+  }
+}
+
+function startMatchmakingLoop(io) {
+  if (matchmakingTimer !== null) return;
+  matchmakingTimer = setInterval(() => {
+    runMatchmakingTick(io);
+  }, MATCHMAKING_TICK_MS);
+}
+
 function cleanupDuel(roomId, duel) {
   delete activeDuels[roomId];
   clearBotTimer(roomId);
   clearTossTimer(roomId);
+  const botSet = botPlayersByRoom.get(roomId);
+  if (botSet) {
+    for (const botId of botSet) {
+      busyBotIds.delete(botId);
+    }
+    botPlayersByRoom.delete(roomId);
+  }
   if (duel) {
     for (const id of duel.playerIds) {
       const key = `${roomId}:${id}`;
@@ -57,6 +91,18 @@ function cleanupDuel(roomId, duel) {
       }
     }
   }
+}
+
+async function loadUserTrophies(userId) {
+  try {
+    const result = await pool.query('SELECT trophies FROM users WHERE id = $1', [userId]);
+    if (result.rowCount > 0) {
+      return Number(result.rows[0].trophies) || 0;
+    }
+  } catch (err) {
+    console.error('Error loading user trophies:', err);
+  }
+  return 0;
 }
 
 async function loadPlayerMatchData(userIds) {
@@ -156,7 +202,7 @@ function startToss(io, roomId, duel) {
   duel.toss.endsAt = Date.now() + TOSS_DURATION_MS;
 
   for (const id of duel.playerIds) {
-    if (isBotId(id)) {
+    if (isBotPlayer(roomId, id)) {
       duel.toss.picks[id] = pickRandomRune();
     }
   }
@@ -266,12 +312,14 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
 
 function scheduleBotTurn(io, roomId, duel) {
   clearBotTimer(roomId);
-  if (!duel || !duel.isPractice) return;
+  if (!duel) return;
   if (duel.phase !== 'play') return;
   if (activeDuels[roomId] !== duel) return;
-  if (!isBotId(duel.turnOwner)) return;
+  if (!isBotPlayer(roomId, duel.turnOwner)) return;
 
   const botId = duel.turnOwner;
+  const delayMs = getBotTurnDelayMs(!duel.isPractice);
+
   const timer = setTimeout(async () => {
     if (botTimers.get(roomId) === timer) {
       botTimers.delete(roomId);
@@ -298,7 +346,7 @@ function scheduleBotTurn(io, roomId, duel) {
     }
 
     await emitOrFinish(io, roomId, duel, winnerId, playedCard, botId);
-  }, 900);
+  }, delayMs);
 
   botTimers.set(roomId, timer);
 }
@@ -335,6 +383,159 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
   scheduleBotTurn(io, roomId, duel);
 }
 
+async function createHumanMatch(io, entry1, entry2) {
+  try {
+    const matchData = await loadPlayerMatchData([entry1.userId, entry2.userId]);
+    const s1 = io.sockets.sockets.get(entry1.socketId);
+    const s2 = io.sockets.sockets.get(entry2.socketId);
+
+    if (!s1 || !s2) {
+      if (s2 && !queue.some(p => p.userId === entry2.userId)) {
+        queue.unshift(entry2);
+      }
+      if (s1 && !queue.some(p => p.userId === entry1.userId)) {
+        queue.unshift(entry1);
+      }
+      if (queue.length > 0) startMatchmakingLoop(io);
+      return;
+    }
+
+    const p1Data = matchData[entry1.userId];
+    const p2Data = matchData[entry2.userId];
+    const player1 = createPlayer({ ...entry1, deck: p1Data.deck });
+    const player2 = createPlayer({ ...entry2, deck: p2Data.deck });
+    const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const duelState = createDuel(roomId, player1, player2);
+    duelState.toss.trophies[player1.userId] = p1Data.trophies;
+    duelState.toss.trophies[player2.userId] = p2Data.trophies;
+
+    activeDuels[roomId] = duelState;
+    startToss(io, roomId, duelState);
+
+    s1.join(roomId);
+    s2.join(roomId);
+
+    emitState(io, duelState, 'DUEL_STARTED');
+  } finally {
+    pendingUsers.delete(entry1.userId);
+    pendingUsers.delete(entry2.userId);
+  }
+}
+
+async function createRankedBotMatch(io, entry, botUser) {
+  let started = false;
+  try {
+    const matchData = await loadPlayerMatchData([entry.userId, botUser.id]);
+    const humanSocket = io.sockets.sockets.get(entry.socketId);
+    if (!humanSocket) {
+      return;
+    }
+
+    const humanData = matchData[entry.userId];
+    const botData = matchData[botUser.id];
+    const styleBot = BOTS[Math.floor(Math.random() * BOTS.length)];
+
+    const player1 = createPlayer({
+      userId: entry.userId,
+      username: entry.username,
+      socketId: humanSocket.id,
+      deck: humanData.deck
+    });
+    const player2 = createPlayer({
+      userId: botUser.id,
+      username: botUser.username,
+      socketId: null,
+      deck: botData.deck
+    });
+
+    const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const duelState = createDuel(roomId, player1, player2);
+    duelState.isPractice = false;
+    duelState.botKey = styleBot.key;
+    duelState.toss.trophies[player1.userId] = humanData.trophies;
+    duelState.toss.trophies[player2.userId] = botData.trophies;
+
+    activeDuels[roomId] = duelState;
+    botPlayersByRoom.set(roomId, new Set([botUser.id]));
+    started = true;
+
+    startToss(io, roomId, duelState);
+    humanSocket.join(roomId);
+    emitState(io, duelState, 'DUEL_STARTED');
+  } finally {
+    if (!started) {
+      busyBotIds.delete(botUser.id);
+    }
+    pendingUsers.delete(entry.userId);
+  }
+}
+
+async function runMatchmakingTick(io) {
+  if (matchmakingBusy) return;
+  matchmakingBusy = true;
+
+  try {
+    queue = queue.filter((entry) => io.sockets.sockets.has(entry.socketId));
+    if (queue.length === 0) {
+      stopMatchmakingLoopIfEmpty();
+      return;
+    }
+
+    const now = Date.now();
+
+    // 1. Match compatible human pairs first
+    while (queue.length >= 2) {
+      const pair = findHumanPair(queue, now);
+      if (!pair) break;
+      const [entryA, entryB] = pair;
+      queue = queue.filter((e) => e.userId !== entryA.userId && e.userId !== entryB.userId);
+      pendingUsers.add(entryA.userId);
+      pendingUsers.add(entryB.userId);
+      createHumanMatch(io, entryA, entryB).catch((err) => {
+        console.error('Error creating human match:', err);
+      });
+    }
+
+    // 2. Fall back to ranked is_bot users after 10 seconds with no human
+    const waitingForBot = queue.filter((entry) => isEligibleForBotFallback(entry, now));
+    if (waitingForBot.length > 0) {
+      let botRows = [];
+      try {
+        const res = await pool.query(
+          'SELECT id, username, trophies, best_trophies FROM users WHERE is_bot = TRUE'
+        );
+        botRows = res.rows;
+      } catch (err) {
+        console.error('Error querying ranked bots:', err);
+      }
+
+      if (botRows.length > 0) {
+        for (const entry of waitingForBot) {
+          if (!queue.some((e) => e.userId === entry.userId)) continue;
+          if (pendingUsers.has(entry.userId)) continue;
+          if (!io.sockets.sockets.has(entry.socketId)) {
+            queue = queue.filter((e) => e.userId !== entry.userId);
+            continue;
+          }
+
+          const chosenBot = pickClosestBot(entry.trophies, botRows, busyBotIds);
+          if (!chosenBot) break;
+
+          queue = queue.filter((e) => e.userId !== entry.userId);
+          pendingUsers.add(entry.userId);
+          busyBotIds.add(chosenBot.id);
+          createRankedBotMatch(io, entry, chosenBot).catch((err) => {
+            console.error('Error creating ranked bot match:', err);
+          });
+        }
+      }
+    }
+  } finally {
+    matchmakingBusy = false;
+    stopMatchmakingLoopIfEmpty();
+  }
+}
+
 function initGameSockets(io) {
   io.use((socket, next) => {
     const session = socket.request.session;
@@ -347,6 +548,7 @@ function initGameSockets(io) {
   });
 
   io.on('connection', (socket) => {
+    let queueCancelled = false;
 
     socket.on('JOIN_QUEUE', async () => {
       const userId = socket.userId;
@@ -355,67 +557,39 @@ function initGameSockets(io) {
       if (pendingUsers.has(userId)) {
         return;
       }
-
-      // Prevent duplicate queue entries for the same socket or user
       if (queue.some(p => p.socketId === socket.id || p.userId === userId)) {
         return;
       }
 
-      queue.push({ socketId: socket.id, userId, username });
-
-      if (queue.length >= 2) {
-        const entry1 = queue.shift();
-        const entry2 = queue.shift();
-
-        if (pendingUsers.has(entry1.userId) || pendingUsers.has(entry2.userId)) {
-          if (!pendingUsers.has(entry2.userId) && io.sockets.sockets.has(entry2.socketId)) {
-            queue.unshift(entry2);
-          }
-          if (!pendingUsers.has(entry1.userId) && io.sockets.sockets.has(entry1.socketId)) {
-            queue.unshift(entry1);
-          }
+      queueCancelled = false;
+      pendingUsers.add(userId);
+      try {
+        const trophies = await loadUserTrophies(userId);
+        if (queueCancelled || !io.sockets.sockets.has(socket.id)) {
           return;
         }
-
-        pendingUsers.add(entry1.userId);
-        pendingUsers.add(entry2.userId);
-
-        try {
-          const matchData = await loadPlayerMatchData([entry1.userId, entry2.userId]);
-          const s1 = io.sockets.sockets.get(entry1.socketId);
-          const s2 = io.sockets.sockets.get(entry2.socketId);
-
-          if (!s1 || !s2) {
-            if (s2 && !queue.some(p => p.userId === entry2.userId)) {
-              queue.unshift(entry2);
-            }
-            if (s1 && !queue.some(p => p.userId === entry1.userId)) {
-              queue.unshift(entry1);
-            }
-            return;
-          }
-
-          const p1Data = matchData[entry1.userId];
-          const p2Data = matchData[entry2.userId];
-          const player1 = createPlayer({ ...entry1, deck: p1Data.deck });
-          const player2 = createPlayer({ ...entry2, deck: p2Data.deck });
-          const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-          const duelState = createDuel(roomId, player1, player2);
-          duelState.toss.trophies[player1.userId] = p1Data.trophies;
-          duelState.toss.trophies[player2.userId] = p2Data.trophies;
-
-          activeDuels[roomId] = duelState;
-          startToss(io, roomId, duelState);
-
-          s1.join(roomId);
-          s2.join(roomId);
-
-          emitState(io, duelState, 'DUEL_STARTED');
-        } finally {
-          pendingUsers.delete(entry1.userId);
-          pendingUsers.delete(entry2.userId);
+        if (queue.some(p => p.userId === userId)) {
+          return;
         }
+        queue.push({
+          socketId: socket.id,
+          userId,
+          username,
+          trophies,
+          joinedAt: Date.now()
+        });
+      } finally {
+        pendingUsers.delete(userId);
       }
+
+      startMatchmakingLoop(io);
+      runMatchmakingTick(io);
+    });
+
+    socket.on('LEAVE_QUEUE', () => {
+      queueCancelled = true;
+      queue = queue.filter(p => p.userId !== socket.userId);
+      stopMatchmakingLoopIfEmpty();
     });
 
     socket.on('JOIN_PRACTICE', async () => {
@@ -426,12 +600,11 @@ function initGameSockets(io) {
         return;
       }
 
-      // Remove this user from the matchmaking queue
       queue = queue.filter(p => p.userId !== userId);
+      stopMatchmakingLoopIfEmpty();
       pendingUsers.add(userId);
 
       try {
-        // Delete any earlier practice duel of this user and its timers
         for (const existingRoomId in activeDuels) {
           const existingDuel = activeDuels[existingRoomId];
           if (existingDuel.isPractice && existingDuel.playerIds.includes(userId)) {
@@ -472,6 +645,7 @@ function initGameSockets(io) {
         duelState.toss.trophies[botUserId] = humanTrophies;
 
         activeDuels[roomId] = duelState;
+        botPlayersByRoom.set(roomId, new Set([botUserId]));
         startToss(io, roomId, duelState);
         currentSocket.join(roomId);
         emitState(io, duelState, 'DUEL_STARTED');
@@ -505,12 +679,10 @@ function initGameSockets(io) {
         return socket.emit('ROOM_NOT_FOUND');
       }
 
-      // Update duel to track current active socketId for this player
       if (duel.players[socket.userId]) {
         duel.players[socket.userId].socketId = socket.id;
       }
 
-      // Cancel pending disconnect timeout for this player if rejoining within grace period
       const timerKey = `${roomId}:${socket.userId}`;
       if (disconnectTimers.has(timerKey)) {
         clearTimeout(disconnectTimers.get(timerKey));
@@ -548,21 +720,19 @@ function initGameSockets(io) {
     });
 
     socket.on('disconnect', () => {
-      // Remove player from queue if waiting
+      queueCancelled = true;
       queue = queue.filter(p => p.socketId !== socket.id);
+      stopMatchmakingLoopIfEmpty();
 
-      // Clean up active duels if active player disconnects mid-game
       for (const roomId in activeDuels) {
         const duel = activeDuels[roomId];
         const player = duel.players[socket.userId];
 
-        // Only treat as real disconnect if this socket is the player's active socketId
         if (player && player.socketId === socket.id) {
           const disconnectedUserId = socket.userId;
           const disconnectedUsername = socket.username;
           const timerKey = `${roomId}:${disconnectedUserId}`;
 
-          // Clear any existing pending timeout for this player
           if (disconnectTimers.has(timerKey)) {
             clearTimeout(disconnectTimers.get(timerKey));
           }
@@ -576,10 +746,12 @@ function initGameSockets(io) {
             const opponentId = duel.playerIds.find(id => id !== disconnectedUserId);
             const opponent = duel.players[opponentId];
             const opponentTimerKey = `${roomId}:${opponentId}`;
+            const opponentIsBot = isBotPlayer(roomId, opponentId);
             const opponentPresent =
               opponent &&
-              !disconnectTimers.has(opponentTimerKey) &&
-              io.sockets.sockets.has(opponent.socketId);
+              (opponentIsBot ||
+                (!disconnectTimers.has(opponentTimerKey) &&
+                  io.sockets.sockets.has(opponent.socketId)));
 
             if (opponentPresent) {
               const rewards = await finishDuel(roomId, duel, opponentId, disconnectedUserId);

@@ -67,8 +67,8 @@ function chooseCard(duel, botId, rng = Math.random) {
   const drawCards = allowed.filter(item => item.card.effectType === 'DRAW');
 
   const botEntry =
-    BOTS.find(b => `bot:${b.key}` === botId) ||
-    BOTS.find(b => b.key === duel.botKey);
+    BOTS.find(b => b.key === duel.botKey) ||
+    BOTS.find(b => `bot:${b.key}` === botId);
   const style = botEntry ? botEntry.style : 'trickster';
 
   if (style === 'trickster') {
