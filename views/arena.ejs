@@ -246,6 +246,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/card-art.js"></script>
+  <script src="/js/spell-effects.js"></script>
   <script src="/js/arena-effects.js"></script>
   <script>
     const socket = io();
@@ -265,6 +266,7 @@
     const historyBackdrop = document.getElementById('historyBackdrop');
 
     const effects = window.SpellForgeArenaEffects.createController({
+      battlefield: document.getElementById('battlefield'),
       revealOverlay: document.getElementById('playStage'),
       revealSlot: document.getElementById('revealSlot'),
       revealLabel: document.getElementById('revealLabel'),
@@ -308,6 +310,41 @@
         clearCardSelection();
       }
     });
+
+    function layoutHandFan() {
+      const hand = document.getElementById('playerHand');
+      const cards = Array.from(hand.querySelectorAll('.sf-card'));
+      const count = cards.length;
+      if (count === 0) return;
+
+      const available = Math.max(0, hand.clientWidth - 6);
+      const cardWidth = cards[0].offsetWidth || 92;
+      const desiredGap = 8;
+      const neededNoOverlap = count * cardWidth + (count - 1) * desiredGap;
+
+      let marginLeft = desiredGap;
+      let isFanned = false;
+      if (count > 1 && neededNoOverlap > available) {
+        marginLeft = Math.floor((available - count * cardWidth) / (count - 1));
+        isFanned = marginLeft < 0;
+      }
+
+      const mid = (count - 1) / 2;
+      cards.forEach((el, idx) => {
+        el.style.marginLeft = idx === 0 ? '0px' : `${marginLeft}px`;
+        el.style.zIndex = String(idx + 1);
+        if (isFanned) {
+          const offset = idx - mid;
+          el.style.setProperty('--fan-rot', `${(offset * 2.2).toFixed(2)}deg`);
+          el.style.setProperty('--fan-y', `${(Math.abs(offset) * 2.5).toFixed(1)}px`);
+        } else {
+          el.style.setProperty('--fan-rot', '0deg');
+          el.style.setProperty('--fan-y', '0px');
+        }
+      });
+    }
+
+    window.addEventListener('resize', layoutHandFan);
 
     function renderManaCrystals(mana, maxMana) {
       const container = document.getElementById('manaCrystals');
@@ -473,6 +510,7 @@
 
           handContainer.appendChild(cardEl);
         });
+        layoutHandFan();
       }
 
       // Render Opponent Info

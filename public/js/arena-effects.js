@@ -254,55 +254,45 @@
 
       triggerMageReaction(ownerMage, isMine ? 'is-casting-right' : 'is-casting-left', 360);
 
-      if (effectType === 'DAMAGE') {
-        if (!reduced && typeof document.body.animate === 'function' && ownerMage && targetMage) {
-          const startCenter = getCenter(ownerMage);
-          const endCenter = getCenter(targetMage);
-          const projectile = document.createElement('div');
-          projectile.className = 'sf-projectile';
-          projectile.style.left = `${startCenter.x}px`;
-          projectile.style.top = `${startCenter.y}px`;
-          projectile.style.background = `radial-gradient(circle, #ffffff 0%, ${color} 52%, transparent 80%)`;
-          projectile.style.boxShadow = `0 0 20px 7px ${color}`;
-          refs.vfxLayer.appendChild(projectile);
+      let impacted = false;
+      const onImpact = () => {
+        if (impacted) return;
+        impacted = true;
 
-          const dx = endCenter.x - startCenter.x;
-          const dy = endCenter.y - startCenter.y;
-          const projAnim = projectile.animate(
-            [
-              { opacity: 1, transform: 'translate(-50%, -50%) scale(0.75)' },
-              { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.5)` }
-            ],
-            { duration: 300, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' }
-          );
-
-          await projAnim.finished.catch(() => {});
-          projectile.remove();
+        if (effectType === 'DAMAGE') {
+          triggerMageReaction(targetMage, 'is-hit', 420);
+          triggerShake(targetPanel);
+          spawnFloatingNumber(targetMage || targetPanel, `-${card.value}`, color);
+        } else if (effectType === 'HEAL') {
+          triggerMageReaction(ownerMage, 'is-healing', 680);
+          spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 660);
+          spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value}`, '#4ade80');
+        } else if (effectType === 'SHIELD') {
+          triggerMageReaction(ownerMage, 'is-shielding', 640);
+          spawnPanelOverlay(ownerPanel, 'sf-shield-barrier', 620);
+          spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value} Shield`, '#38bdf8');
         }
-        triggerMageReaction(targetMage, 'is-hit', 420);
-        triggerShake(targetPanel);
-        spawnFloatingNumber(targetMage || targetPanel, `-${card.value}`, color);
-        await delay(reduced ? 220 : 320);
-        return;
+      };
+
+      if (window.SpellForgeSpellEffects && typeof window.SpellForgeSpellEffects.playSpellEffect === 'function') {
+        await window.SpellForgeSpellEffects.playSpellEffect({
+          card,
+          isMine,
+          ownerMage: ownerMage || ownerPanel,
+          targetMage: targetMage || targetPanel,
+          battlefield: refs.battlefield,
+          vfxLayer: refs.vfxLayer,
+          onImpact,
+          reduced
+        });
+      } else {
+        onImpact();
+        await delay(reduced ? 220 : 520);
       }
 
-      if (effectType === 'HEAL') {
-        triggerMageReaction(ownerMage, 'is-healing', 680);
-        spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 660);
-        spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value}`, '#4ade80');
-        await delay(reduced ? 220 : 420);
-        return;
+      if (!impacted) {
+        onImpact();
       }
-
-      if (effectType === 'SHIELD') {
-        triggerMageReaction(ownerMage, 'is-shielding', 640);
-        spawnPanelOverlay(ownerPanel, 'sf-shield-barrier', 620);
-        spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value} Shield`, '#38bdf8');
-        await delay(reduced ? 220 : 420);
-        return;
-      }
-
-      await delay(reduced ? 180 : 300);
     }
 
     async function runCardPlay(task) {
@@ -313,7 +303,7 @@
       showInShowcase(task.card, task.ownerName);
       await animateEffect(task, reduced);
       pushRecent(task.card, task.ownerName);
-      await delay(reduced ? 200 : 280);
+      await delay(reduced ? 180 : 120);
       await fadeOutShowcase(reduced);
     }
 

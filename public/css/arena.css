@@ -19,13 +19,13 @@ body {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding-top: max(6px, env(safe-area-inset-top));
-  padding-right: max(8px, env(safe-area-inset-right));
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-  padding-left: max(8px, env(safe-area-inset-left));
+  padding-top: max(4px, env(safe-area-inset-top));
+  padding-right: max(4px, env(safe-area-inset-right));
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+  padding-left: max(4px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   overflow: hidden;
   position: relative;
 }
@@ -218,26 +218,64 @@ body {
 }
 
 .sf-mages {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 4;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 0 4% 4%;
   pointer-events: none;
 }
 
 .sf-mage-slot {
-  position: relative;
+  position: absolute;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: clamp(82px, 34vh, 218px);
-  max-height: 92%;
+  height: clamp(104px, 30vh, 218px);
+  max-height: 76%;
   aspect-ratio: 1 / 1.05;
   transform-origin: center bottom;
+}
+
+#playerMage {
+  left: 4%;
+  bottom: 4%;
+}
+
+#opponentMage {
+  right: 4%;
+  bottom: 4%;
+}
+
+@media (max-width: 639px) and (orientation: portrait) {
+  .sf-mage-slot {
+    height: clamp(104px, 24vh, 178px);
+    max-height: 58%;
+    max-width: 48%;
+  }
+
+  #opponentMage {
+    top: 46px;
+    bottom: auto;
+    right: 6px;
+  }
+
+  #playerMage {
+    bottom: 6px;
+    left: 6px;
+  }
+}
+
+.sf-spell-node {
+  position: fixed;
+  pointer-events: none;
+  z-index: 46;
+}
+
+.sf-spell-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 44;
+  opacity: 0;
 }
 
 .sf-mage-svg {
@@ -536,25 +574,44 @@ body {
 }
 
 /* ---------- Small Portrait Phones (360x640) ---------- */
-@media (max-width: 420px) {
+@media (max-width: 430px) and (orientation: portrait) {
   .sf-top-bar {
-    padding: 5px 8px;
+    padding: 4px 6px;
     gap: 6px;
   }
 
   .sf-player-name {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
   }
 
   .sf-top-right {
-    gap: 5px;
+    gap: 4px;
   }
 
   .sf-history-btn {
     min-width: 44px;
-    padding: 0 7px;
-    font-size: 0.65rem;
+    padding: 0 6px;
+    font-size: 0.62rem;
     gap: 3px;
+  }
+
+  .sf-history-count {
+    min-width: 14px;
+    height: 14px;
+    font-size: 0.58rem;
+  }
+
+  .sf-turn-banner {
+    padding: 3px 10px;
+    margin-top: 4px;
+  }
+
+  .sf-turn-text {
+    font-size: 0.82rem;
+  }
+
+  .sf-battle-status {
+    font-size: 0.68rem;
   }
 
   .sf-crystal {
@@ -576,8 +633,9 @@ body {
   }
 
   .sf-dock {
-    padding: 6px 6px;
-    gap: 5px;
+    padding: 5px 4px;
+    gap: 4px;
+    overflow: visible;
   }
 }
 
@@ -614,7 +672,19 @@ body {
   }
 
   .sf-mage-slot {
-    height: min(86%, 126px);
+    height: min(76%, 126px);
+  }
+
+  #opponentMage {
+    top: auto;
+    bottom: 4%;
+    right: 5%;
+  }
+
+  #playerMage {
+    top: auto;
+    bottom: 4%;
+    left: 5%;
   }
 
   .sf-dock {
