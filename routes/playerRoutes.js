@@ -4,6 +4,7 @@ const authCheck = require('../middleware/authCheck');
 const { resolveDeck } = require('../game/deck');
 const { clampCardLevel } = require('../game/progression');
 const { getWinRate, getRankTitle } = require('../game/ranking');
+const { resolveAvatar } = require('../game/avatar');
 
 const router = express.Router();
 
@@ -41,7 +42,7 @@ router.get('/:id', authCheck, async (req, res) => {
 
   try {
     const userResult = await pool.query(
-      'SELECT id, username, trophies, best_trophies, wins, losses FROM users WHERE id = $1',
+      'SELECT id, username, trophies, best_trophies, wins, losses, avatar FROM users WHERE id = $1',
       [playerId]
     );
     if (userResult.rowCount === 0) {
@@ -122,6 +123,7 @@ router.get('/:id', authCheck, async (req, res) => {
       losses,
       winRate: getWinRate(wins, losses),
       title: getRankTitle(trophies),
+      avatar: resolveAvatar(user.avatar),
       isViewer: Number(user.id) === Number(viewerId)
     };
 

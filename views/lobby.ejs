@@ -49,48 +49,10 @@
       <div class="sf-lobby-hero">
         <h1 class="sf-lobby-title">SpellForge Tactics</h1>
 
-        <div class="sf-lobby-mage-stage" aria-hidden="true">
-          <svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <radialGradient id="lm_aura" cx="50%" cy="54%" r="48%">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
-                <stop offset="55%" stop-color="#a855f7" stop-opacity="0.22"/>
-                <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
-              </radialGradient>
-              <linearGradient id="lm_robe" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#2563eb"/>
-                <stop offset="55%" stop-color="#1e3a8a"/>
-                <stop offset="100%" stop-color="#0f172a"/>
-              </linearGradient>
-              <linearGradient id="lm_trim" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#7dd3fc"/>
-                <stop offset="100%" stop-color="#0284c7"/>
-              </linearGradient>
-              <radialGradient id="lm_orb" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#e0f2fe"/>
-                <stop offset="50%" stop-color="#38bdf8"/>
-                <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <circle cx="100" cy="112" r="88" fill="url(#lm_aura)"/>
-            <ellipse cx="96" cy="190" rx="64" ry="13" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.55"/>
-            <ellipse cx="96" cy="190" rx="46" ry="9" fill="#090c18" opacity="0.82"/>
-            <path d="M52 186 L66 102 L116 102 L132 186 Z" fill="url(#lm_robe)" stroke="#0f172a" stroke-width="2"/>
-            <path d="M70 186 L82 104 L100 104 L112 186 Z" fill="#172554"/>
-            <path d="M88 104 L95 104 L100 186 L82 186 Z" fill="url(#lm_trim)" opacity="0.88"/>
-            <path d="M58 110 Q90 92 122 108 L140 128 Q116 132 102 120 L66 132 Z" fill="#1d4ed8" stroke="#7dd3fc" stroke-width="1.6"/>
-            <path d="M60 84 Q56 54 90 36 L114 16 L108 48 Q126 58 122 86 Z" fill="#1e40af" stroke="#7dd3fc" stroke-width="1.6"/>
-            <ellipse cx="98" cy="74" rx="18" ry="19" fill="#0c1222"/>
-            <circle cx="96" cy="72" r="3.8" fill="#7dd3fc"/>
-            <circle cx="108" cy="72" r="3.5" fill="#38bdf8"/>
-            <path d="M114 114 L144 102 L149 114 L118 126 Z" fill="#1d4ed8"/>
-            <line x1="158" y1="184" x2="142" y2="50" stroke="#78350f" stroke-width="7" stroke-linecap="round"/>
-            <line x1="158" y1="184" x2="142" y2="50" stroke="#b45309" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="140" cy="40" r="28" fill="url(#lm_orb)"/>
-            <polygon points="140,18 152,40 140,62 128,40" fill="#bae6fd" stroke="#0284c7" stroke-width="1.6"/>
-            <circle cx="140" cy="40" r="6" fill="#ffffff"/>
-          </svg>
-        </div>
+        <a href="/avatar" class="sf-lobby-mage-stage sf-avatar-link" aria-label="Edit avatar">
+          <div id="lobbyMageAvatar" class="sf-avatar-mount"></div>
+          <span class="sf-avatar-edit-pill">Edit</span>
+        </a>
 
         <div class="sf-record-strip" aria-label="Match record">
           <span class="sf-record-win">Wins: <%= wins %></span>
@@ -100,14 +62,14 @@
 
         <div class="sf-arena-progress" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="Current arena">
           <div class="sf-arena-prog-row">
-            <span class="sf-arena-name"><%= arenaProgress.current.name %></span>
-            <span class="sf-arena-goal">
-              <% if (arenaProgress.next) { %>
-                <%= arenaProgress.trophies %> / <%= arenaProgress.next.minTrophies %>
-              <% } else { %>
-                Max Arena
-              <% } %>
-            </span>
+            <span class="sf-arena-name">Arena <%= arenaProgress.current.id %> of 5: <%= arenaProgress.current.name %></span>
+          </div>
+          <div class="sf-arena-goal">
+            <% if (arenaProgress.next) { %>
+              <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> Sigils to <%= arenaProgress.next.name %>
+            <% } else { %>
+              Highest arena
+            <% } %>
           </div>
           <div class="sf-arena-bar-track">
             <div class="sf-arena-bar-fill" style="width: <%= arenaProgress.pct %>%;"></div>
@@ -179,6 +141,17 @@
     </nav>
   </main>
 
+  <script id="lobbyAvatarData" type="application/json"><%- JSON.stringify(avatar).replace(/</g, '\\u003c') %></script>
+  <script src="/js/avatar.js"></script>
+  <script>
+    (function () {
+      const mount = document.getElementById('lobbyMageAvatar');
+      const dataEl = document.getElementById('lobbyAvatarData');
+      if (mount && dataEl && window.SpellForgeAvatar) {
+        mount.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(JSON.parse(dataEl.textContent), { facing: 'right' });
+      }
+    })();
+  </script>
   <script id="chestData" type="application/json"><%- JSON.stringify({ chests, serverNow }).replace(/</g, '\\u003c') %></script>
   <script src="/js/chests.js"></script>
   <script src="/socket.io/socket.io.js"></script>

@@ -15,6 +15,7 @@ const deckRoutes = require('./routes/deckRoutes');
 const leaderboardRoutes = require('./routes/leaderboardRoutes');
 const playerRoutes = require('./routes/playerRoutes');
 const chestRoutes = require('./routes/chestRoutes');
+const avatarRoutes = require('./routes/avatarRoutes');
 const { initGameSockets } = require('./sockets/gameSocket');
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -83,6 +84,9 @@ app.use('/player', playerRoutes);
 
 // Mount chest routes
 app.use('/chests', chestRoutes);
+
+// Mount avatar routes
+app.use('/avatar', avatarRoutes);
 
 // Initialize Game Sockets
 initGameSockets(io);

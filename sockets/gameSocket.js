@@ -5,6 +5,7 @@ const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
 const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
 const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
+const { resolveAvatar, deriveBotAvatar } = require('../game/avatar');
 const {
   TURN_DURATION_MS,
   getRemainingMs,
@@ -146,19 +147,21 @@ async function loadPlayerMatchData(userIds) {
     map[id] = {
       trophies: 0,
       bestTrophies: 0,
+      avatar: null,
       unlockedIds: [],
       deck: resolveDeck(null, 0)
     };
   }
   try {
     const userResult = await pool.query(
-      'SELECT id, trophies, best_trophies FROM users WHERE id = ANY($1::int[])',
+      'SELECT id, trophies, best_trophies, avatar FROM users WHERE id = ANY($1::int[])',
       [userIds]
     );
     for (const row of userResult.rows) {
       map[row.id] = {
         trophies: Number(row.trophies) || 0,
         bestTrophies: Number(row.best_trophies) || 0,
+        avatar: row.avatar || null,
         unlockedIds: [],
         deck: resolveDeck(null, 0)
       };
@@ -532,8 +535,8 @@ async function createHumanMatch(io, entry1, entry2) {
 
     const p1Data = matchData[entry1.userId];
     const p2Data = matchData[entry2.userId];
-    const player1 = createPlayer({ ...entry1, deck: p1Data.deck });
-    const player2 = createPlayer({ ...entry2, deck: p2Data.deck });
+    const player1 = createPlayer({ ...entry1, deck: p1Data.deck, avatar: resolveAvatar(p1Data.avatar) });
+    const player2 = createPlayer({ ...entry2, deck: p2Data.deck, avatar: resolveAvatar(p2Data.avatar) });
     const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const duelState = createDuel(roomId, player1, player2);
     duelState.toss.trophies[player1.userId] = p1Data.trophies;
@@ -570,13 +573,16 @@ async function createRankedBotMatch(io, entry, botUser) {
       userId: entry.userId,
       username: entry.username,
       socketId: humanSocket.id,
-      deck: humanData.deck
+      deck: humanData.deck,
+      avatar: resolveAvatar(humanData.avatar)
     });
+    const botAvatar = botData.avatar ? resolveAvatar(botData.avatar) : deriveBotAvatar(botUser.id);
     const player2 = createPlayer({
       userId: botUser.id,
       username: botUser.username,
       socketId: null,
-      deck: botData.deck
+      deck: botData.deck,
+      avatar: botAvatar
     });
 
     const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -757,14 +763,16 @@ function initGameSockets(io) {
           userId,
           username,
           socketId: currentSocket.id,
-          deck: humanData.deck
+          deck: humanData.deck,
+          avatar: resolveAvatar(humanData.avatar)
         });
         const botLevel = getAverageLevel(humanData.deck);
         const botPlayer = createPlayer({
           userId: botUserId,
           username: bot.username,
           socketId: null,
-          deck: pickBotDeck(humanData.bestTrophies, Math.random, botLevel, humanData.unlockedIds)
+          deck: pickBotDeck(humanData.bestTrophies, Math.random, botLevel, humanData.unlockedIds),
+          avatar: deriveBotAvatar(botUserId)
         });
 
         const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;

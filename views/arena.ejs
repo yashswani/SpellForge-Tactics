@@ -140,6 +140,7 @@
       <div class="sf-bf-stage">
         <div id="playerMage" class="sf-mage-slot" aria-label="Your mage">
           <div class="sf-mage-aura"></div>
+          <div id="playerMageAvatar" class="sf-mage-avatar-host">
           <svg class="sf-mage-svg" viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
               <linearGradient id="pm_robe" x1="0" y1="0" x2="1" y2="1">
@@ -174,6 +175,7 @@
             <polygon points="122,22 132,40 122,58 112,40" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
             <circle cx="122" cy="40" r="5" fill="#ffffff"/>
           </svg>
+          </div>
         </div>
 
         <div id="cardZone" class="sf-card-zone">
@@ -188,6 +190,7 @@
 
         <div id="opponentMage" class="sf-mage-slot" aria-label="Opponent mage">
           <div class="sf-mage-aura"></div>
+          <div id="opponentMageAvatar" class="sf-mage-avatar-host">
           <svg class="sf-mage-svg" viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
               <linearGradient id="om_robe" x1="1" y1="0" x2="0" y2="1">
@@ -222,6 +225,7 @@
             <path d="M58 20 Q72 38 66 52 Q58 60 50 52 Q44 38 58 20 Z" fill="#fda4af" stroke="#be123c" stroke-width="1.5"/>
             <circle cx="58" cy="42" r="5" fill="#fef08a"/>
           </svg>
+          </div>
         </div>
       </div>
     </section>
@@ -261,6 +265,7 @@
   <script src="/js/spell-effects.js"></script>
   <script src="/js/arena-effects.js"></script>
   <script src="/js/scrollbar.js"></script>
+  <script src="/js/avatar.js"></script>
   <script src="/js/toss.js"></script>
   <script>
     const socket = io();
@@ -455,6 +460,21 @@
       if (horizon && t.line) horizon.setAttribute('stroke', t.line);
     }
 
+    let lastPlayerAvatarKey = '';
+    let lastOpponentAvatarKey = '';
+
+    function updateMageAvatar(hostId, avatar, facing, isMine) {
+      if (!avatar || !window.SpellForgeAvatar) return;
+      const key = `${avatar.robe}|${avatar.hat}|${avatar.staff}|${avatar.aura}`;
+      if (isMine && key === lastPlayerAvatarKey) return;
+      if (!isMine && key === lastOpponentAvatarKey) return;
+      const host = document.getElementById(hostId);
+      if (!host) return;
+      host.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(avatar, { facing });
+      if (isMine) lastPlayerAvatarKey = key;
+      else lastOpponentAvatarKey = key;
+    }
+
     function renderState(duelState) {
       if (!duelState) return;
       currentDuelState = duelState;
@@ -476,6 +496,7 @@
 
       // Render Player Info
       if (myState) {
+        updateMageAvatar('playerMageAvatar', myState.avatar, 'right', true);
         document.getElementById('playerName').textContent = myState.username;
         document.getElementById('playerHpText').textContent = `${myState.hp} / ${myState.maxHp}`;
         document.getElementById('playerHpBar').style.width = `${Math.max(0, (myState.hp / myState.maxHp) * 100)}%`;
@@ -580,6 +601,7 @@
 
       // Render Opponent Info
       if (opponentState) {
+        updateMageAvatar('opponentMageAvatar', opponentState.avatar, 'left', false);
         document.getElementById('opponentName').textContent = opponentState.username;
         document.getElementById('opponentHpText').textContent = `${opponentState.hp} / ${opponentState.maxHp}`;
         document.getElementById('opponentHpBar').style.width = `${Math.max(0, (opponentState.hp / opponentState.maxHp) * 100)}%`;

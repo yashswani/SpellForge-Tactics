@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Avatar Editor - SpellForge Tactics</title>
+  <link rel="stylesheet" href="/css/menu.css">
+</head>
+<body class="sf-menu-body">
+  <main class="sf-menu-shell sf-avatar-shell">
+    <header class="sf-lobby-top sf-deck-top">
+      <div class="sf-deck-head-left">
+        <span class="sf-deck-head-title">Avatar</span>
+        <span class="sf-deck-head-user"><%= username %></span>
+      </div>
+      <a href="/lobby" class="sf-btn sf-btn-ghost sf-lb-back">Back</a>
+    </header>
+
+    <section class="sf-avatar-workspace">
+      <div class="sf-menu-panel sf-avatar-preview-panel" aria-label="Avatar preview">
+        <div id="avatarPreview" class="sf-avatar-preview-stage"></div>
+        <div id="avatarStatus" class="sf-deck-status <%= saved ? 'is-success' : (error ? 'is-error' : 'hidden') %>" role="status" aria-live="polite">
+          <%= saved ? 'Avatar saved!' : (error || '') %>
+        </div>
+        <button id="saveAvatarBtn" type="button" class="sf-btn sf-btn-primary sf-avatar-save-btn">Save Avatar</button>
+      </div>
+
+      <div class="sf-menu-panel sf-avatar-picker-panel" aria-label="Customize avatar">
+        <div class="sf-avatar-tabs" role="tablist" aria-label="Avatar slots">
+          <button type="button" class="sf-filter-btn is-active" data-slot="robe" role="tab" aria-selected="true">Robe</button>
+          <button type="button" class="sf-filter-btn" data-slot="hat" role="tab" aria-selected="false">Hat</button>
+          <button type="button" class="sf-filter-btn" data-slot="staff" role="tab" aria-selected="false">Staff</button>
+          <button type="button" class="sf-filter-btn" data-slot="aura" role="tab" aria-selected="false">Aura</button>
+        </div>
+
+        <div id="avatarOptions" class="sf-avatar-options"></div>
+      </div>
+    </section>
+  </main>
+
+  <script id="avatarEditorData" type="application/json"><%- JSON.stringify({ avatar, catalog }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/avatar.js"></script>
+  <script>
+    (function () {
+      const data = JSON.parse(document.getElementById('avatarEditorData').textContent);
+      const current = Object.assign({}, data.avatar);
+      const catalog = data.catalog;
+      let activeSlot = 'robe';
+      let saving = false;
+
+      const previewEl = document.getElementById('avatarPreview');
+      const optionsEl = document.getElementById('avatarOptions');
+      const statusEl = document.getElementById('avatarStatus');
+      const saveBtn = document.getElementById('saveAvatarBtn');
+      const tabs = Array.from(document.querySelectorAll('.sf-avatar-tabs .sf-filter-btn'));
+
+      function setStatus(msg, kind) {
+        if (!msg) {
+          statusEl.textContent = '';
+          statusEl.className = 'sf-deck-status hidden';
+          return;
+        }
+        statusEl.textContent = msg;
+        statusEl.className = `sf-deck-status is-${kind}`;
+      }
+
+      function renderPreview() {
+        previewEl.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(current, { facing: 'right' });
+      }
+
+      function renderOptions() {
+        optionsEl.innerHTML = '';
+        const items = catalog[activeSlot] || [];
+        for (const item of items) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sf-avatar-opt' + (current[activeSlot] === item.id ? ' is-selected' : '');
+          btn.setAttribute('aria-pressed', current[activeSlot] === item.id ? 'true' : 'false');
+
+          const swatch = document.createElement('span');
+          swatch.className = 'sf-avatar-swatch';
+          swatch.style.background = item.color;
+          btn.appendChild(swatch);
+
+          const label = document.createElement('span');
+          label.className = 'sf-avatar-opt-name';
+          label.textContent = item.name;
+          btn.appendChild(label);
+
+          btn.addEventListener('click', () => {
+            current[activeSlot] = item.id;
+            setStatus('', 'info');
+            renderPreview();
+            renderOptions();
+          });
+
+          optionsEl.appendChild(btn);
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeSlot = tab.dataset.slot;
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          renderOptions();
+        });
+      });
+
+      saveBtn.addEventListener('click', async () => {
+        if (saving) return;
+        saving = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+        try {
+          const res = await fetch('/avatar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(current)
+          });
+          const json = await res.json().catch(() => ({ ok: false, error: 'Failed to save avatar.' }));
+          if (!res.ok || !json.ok) {
+            setStatus(json.error || 'Could not save avatar.', 'error');
+            return;
+          }
+          setStatus('Avatar saved!', 'success');
+        } catch (err) {
+          setStatus('Network error while saving avatar.', 'error');
+        } finally {
+          saving = false;
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save Avatar';
+        }
+      });
+
+      renderPreview();
+      renderOptions();
+    })();
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
 const { getArenaProgress } = require('../game/arenas');
+const { resolveAvatar } = require('../game/avatar');
 
 const router = express.Router();
 
@@ -9,7 +10,7 @@ router.get('/', authCheck, async (req, res) => {
   try {
     const { userId } = req.session;
     const result = await pool.query(
-      'SELECT username, trophies, wins, losses, gold FROM users WHERE id = $1',
+      'SELECT username, trophies, wins, losses, gold, avatar FROM users WHERE id = $1',
       [userId]
     );
     if (result.rowCount === 0) {
@@ -43,6 +44,7 @@ router.get('/', authCheck, async (req, res) => {
       losses: Number(user.losses) || 0,
       gold: Number(user.gold) || 0,
       arenaProgress,
+      avatar: resolveAvatar(user.avatar),
       chests,
       serverNow: Date.now()
     });

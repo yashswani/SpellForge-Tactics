@@ -22,9 +22,12 @@
       </section>
     <% } else { %>
       <header class="sf-lobby-top sf-profile-header">
-        <div class="sf-lobby-player">
-          <span class="sf-lobby-player-label"><%= profile.title %><%= profile.isViewer ? ' • You' : '' %></span>
-          <h1 class="sf-profile-name"><%= profile.username %></h1>
+        <div class="sf-profile-head-left">
+          <div id="profileAvatarMount" class="sf-profile-avatar"></div>
+          <div class="sf-lobby-player">
+            <span class="sf-lobby-player-label"><%= profile.title %><%= profile.isViewer ? ' • You' : '' %></span>
+            <h1 class="sf-profile-name"><%= profile.username %></h1>
+          </div>
         </div>
         <a href="/leaderboard" class="sf-btn sf-btn-ghost sf-profile-back">Ranks</a>
       </header>
@@ -125,6 +128,17 @@
 
   <script src="/js/scrollbar.js"></script>
   <% if (!notFound) { %>
+    <script id="profileAvatarData" type="application/json"><%- JSON.stringify(profile.avatar).replace(/</g, '\\u003c') %></script>
+    <script src="/js/avatar.js"></script>
+    <script>
+      (function () {
+        const mount = document.getElementById('profileAvatarMount');
+        const el = document.getElementById('profileAvatarData');
+        if (mount && el && window.SpellForgeAvatar) {
+          mount.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(JSON.parse(el.textContent), { facing: 'right' });
+        }
+      })();
+    </script>
     <script id="profileDeckData" type="application/json"><%- JSON.stringify(deck).replace(/</g, '\\u003c') %></script>
     <script src="/js/card-art.js"></script>
     <script src="/js/arena-effects.js"></script>

@@ -87,13 +87,14 @@ function shuffleArray(arr, rng = Math.random) {
   return cloned;
 }
 
-function createPlayer({ userId, username, socketId = null, deck: sourceDeck = DEFAULT_DECK, rng = Math.random }) {
+function createPlayer({ userId, username, socketId = null, deck: sourceDeck = DEFAULT_DECK, avatar = null, rng = Math.random }) {
   const deck = shuffleDeck(sourceDeck, rng);
   const hand = deck.splice(0, 3);
   return {
     userId,
     username,
     socketId,
+    avatar: avatar ? { robe: avatar.robe, hat: avatar.hat, staff: avatar.staff, aura: avatar.aura } : null,
     hp: 100,
     maxHp: 100,
     shield: 0,
@@ -264,6 +265,7 @@ function getPlayerView(duel, viewerId) {
     players[id] = {
       userId: p.userId,
       username: p.username,
+      avatar: p.avatar ? { robe: p.avatar.robe, hat: p.avatar.hat, staff: p.avatar.staff, aura: p.avatar.aura } : null,
       hp: p.hp,
       maxHp: p.maxHp,
       shield: p.shield,
