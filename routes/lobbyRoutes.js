@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/', authCheck, async (req, res) => {
   try {
     const { userId } = req.session;
-    const result = await pool.query('SELECT username, arcane_rating, wins, losses FROM users WHERE id = $1', [userId]);
+    const result = await pool.query('SELECT username, trophies, wins, losses, gold FROM users WHERE id = $1', [userId]);
     if (result.rowCount === 0) {
       return res.redirect('/login');
     }
@@ -15,9 +15,10 @@ router.get('/', authCheck, async (req, res) => {
     res.render('lobby', {
       userId,
       username: user.username,
-      arcane_rating: user.arcane_rating,
+      trophies: user.trophies,
       wins: user.wins,
       losses: user.losses,
+      gold: user.gold,
     });
   } catch (err) {
     console.error('Lobby query error:', err);

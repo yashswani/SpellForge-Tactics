@@ -13,18 +13,22 @@
     <h1 class="text-3xl font-bold text-white mb-2">SpellForge Tactics</h1>
     <h2 class="text-xl text-gray-300 mb-4">Welcome, <%= username %>!</h2>
     <!-- Stats Panel -->
-    <div class="grid grid-cols-3 gap-4 mb-6">
-      <div class="bg-[#FF2E63] rounded-lg p-4 text-white">
-        <p class="text-sm">Arcane Rating</p>
-        <p class="text-2xl font-semibold"><%= arcane_rating %></p>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <div class="bg-[#FF2E63] rounded-lg p-3 text-white">
+        <p class="text-sm">Trophies</p>
+        <p class="text-2xl font-semibold"><%= trophies %></p>
       </div>
-      <div class="bg-[#3B82F6] rounded-lg p-4 text-white">
+      <div class="bg-[#3B82F6] rounded-lg p-3 text-white">
         <p class="text-sm">Wins</p>
         <p class="text-2xl font-semibold"><%= wins %></p>
       </div>
-      <div class="bg-[#3B82F6] rounded-lg p-4 text-white">
+      <div class="bg-[#3B82F6] rounded-lg p-3 text-white">
         <p class="text-sm">Losses</p>
         <p class="text-2xl font-semibold"><%= losses %></p>
+      </div>
+      <div class="bg-amber-500 rounded-lg p-3 text-white">
+        <p class="text-sm">Gold</p>
+        <p class="text-2xl font-semibold"><%= gold %></p>
       </div>
     </div>
     <button id="findMatchBtn" class="bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-4 rounded transition-colors mb-3 w-full">

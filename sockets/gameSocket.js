@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const { DEFAULT_DECK } = require('../game/cards');
 const { BOTS, chooseCard } = require('../game/bots');
+const { WIN_GOLD, calculateTrophies } = require('../game/progression');
 const {
   shuffleDeck,
   getPlayerView,
@@ -53,24 +54,72 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
   cleanupDuel(roomId, duel);
 
   if (duel.isPractice) {
-    return;
+    return null;
   }
 
+  let client;
+  let inTransaction = false;
+
   try {
-    await pool.query(
-      'UPDATE users SET wins = wins + 1, arcane_rating = arcane_rating + 25 WHERE id = $1',
-      [winnerId]
+    client = await pool.connect();
+    await client.query('BEGIN');
+    inTransaction = true;
+
+    const lockResult = await client.query(
+      'SELECT id, trophies, best_trophies FROM users WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
+      [[winnerId, loserId]]
     );
-    await pool.query(
-      'UPDATE users SET losses = losses + 1 WHERE id = $1',
-      [loserId]
+
+    const winnerRow = lockResult.rows.find(row => row.id === winnerId);
+    const loserRow = lockResult.rows.find(row => row.id === loserId);
+    if (!winnerRow || !loserRow) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return null;
+    }
+
+    const { winnerChange, loserChange } = calculateTrophies(
+      winnerRow.trophies,
+      loserRow.trophies
     );
-    await pool.query(
-      'INSERT INTO match_history (winner_id, loser_id, turns_played) VALUES ($1, $2, $3)',
-      [winnerId, loserId, duel.turnNumber]
+    const newWinnerTrophies = winnerRow.trophies + winnerChange;
+    const newLoserTrophies = loserRow.trophies + loserChange;
+
+    await client.query(
+      'UPDATE users SET wins = wins + 1, trophies = $2, best_trophies = GREATEST(best_trophies, $2), gold = gold + $3 WHERE id = $1',
+      [winnerId, newWinnerTrophies, WIN_GOLD]
     );
+    await client.query(
+      'UPDATE users SET losses = losses + 1, trophies = $2 WHERE id = $1',
+      [loserId, newLoserTrophies]
+    );
+    await client.query(
+      'INSERT INTO match_history (winner_id, loser_id, turns_played, winner_trophy_change, loser_trophy_change) VALUES ($1, $2, $3, $4, $5)',
+      [winnerId, loserId, duel.turnNumber, winnerChange, loserChange]
+    );
+
+    await client.query('COMMIT');
+    inTransaction = false;
+
+    return {
+      winnerChange,
+      loserChange,
+      winnerGold: WIN_GOLD
+    };
   } catch (err) {
+    if (inTransaction && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error('Error rolling back match transaction:', rollbackErr);
+      }
+    }
     console.error('Error updating match history in DB:', err);
+    return null;
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 }
 
@@ -90,11 +139,13 @@ function scheduleBotTurn(io, roomId, duel) {
 
     const cardIndex = chooseCard(duel, botId);
     let winnerId = null;
+    let playedCard = null;
 
     if (cardIndex !== null) {
       const result = playCard(duel, botId, cardIndex);
       if (result.ok) {
         winnerId = result.winnerId;
+        playedCard = result.card;
       } else {
         endTurn(duel, botId);
       }
@@ -102,27 +153,35 @@ function scheduleBotTurn(io, roomId, duel) {
       endTurn(duel, botId);
     }
 
-    await emitOrFinish(io, roomId, duel, winnerId);
+    await emitOrFinish(io, roomId, duel, winnerId, playedCard, botId);
   }, 900);
 
   botTimers.set(roomId, timer);
 }
 
-async function emitOrFinish(io, roomId, duel, winnerId) {
+async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actorId = null) {
+  if (playedCard && actorId !== null) {
+    io.to(roomId).emit('CARD_PLAYED', {
+      playerId: actorId,
+      card: playedCard
+    });
+  }
+
   if (winnerId !== null) {
     const winner = duel.players[winnerId];
     const loserId = duel.playerIds.find(id => id !== winnerId);
     const loser = duel.players[loserId];
+
+    const rewards = await finishDuel(roomId, duel, winner.userId, loser.userId);
 
     io.to(roomId).emit('DUEL_ENDED', {
       winnerId: winner.userId,
       winnerName: winner.username,
       loserId: loser.userId,
       loserName: loser.username,
-      isPractice: Boolean(duel.isPractice)
+      isPractice: Boolean(duel.isPractice),
+      rewards
     });
-
-    await finishDuel(roomId, duel, winner.userId, loser.userId);
     return;
   }
 
@@ -236,7 +295,7 @@ function initGameSockets(io) {
       const result = playCard(duel, socket.userId, cardIndex);
       if (!result.ok) return;
 
-      await emitOrFinish(io, roomId, duel, result.winnerId);
+      await emitOrFinish(io, roomId, duel, result.winnerId, result.card, socket.userId);
     });
 
     socket.on('END_TURN', (payload) => {
@@ -271,7 +330,7 @@ function initGameSockets(io) {
             clearTimeout(disconnectTimers.get(timerKey));
           }
 
-          const timer = setTimeout(() => {
+          const timer = setTimeout(async () => {
             if (disconnectTimers.get(timerKey) === timer) {
               disconnectTimers.delete(timerKey);
             }
@@ -286,11 +345,12 @@ function initGameSockets(io) {
               io.sockets.sockets.has(opponent.socketId);
 
             if (opponentPresent) {
+              const rewards = await finishDuel(roomId, duel, opponentId, disconnectedUserId);
               io.to(roomId).emit('OPPONENT_DISCONNECTED', {
                 disconnectedUserId,
-                disconnectedUsername
+                disconnectedUsername,
+                rewards
               });
-              finishDuel(roomId, duel, opponentId, disconnectedUserId);
             } else {
               cleanupDuel(roomId, duel);
             }

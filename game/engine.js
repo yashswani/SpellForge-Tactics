@@ -143,14 +143,16 @@ function playCard(duel, userId, cardIndex) {
   // Apply card effect
   effectHandler(card, player, opponent);
 
+  const playedCard = { ...card };
+
   // Check win condition
   if (opponent.hp <= 0) {
-    return { ok: true, winnerId: player.userId };
+    return { ok: true, winnerId: player.userId, card: playedCard };
   }
 
   // Auto end turn if active player has no playable cards
   checkAndAutoPass(duel);
-  return { ok: true, winnerId: null };
+  return { ok: true, winnerId: null, card: playedCard };
 }
 
 function endTurn(duel, userId) {

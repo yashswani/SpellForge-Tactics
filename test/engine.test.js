@@ -82,20 +82,19 @@ test('shield absorbs damage fully and partially before hp drops', () => {
   const p1 = duel.players[1];
   const p2 = duel.players[2];
 
+  const wind = { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 };
+  const fireball = { id: 1, name: 'Fireball', element: 'FIRE', manaCost: 2, effectType: 'DAMAGE', value: 18 };
   p1.mana = 10;
   p1.maxMana = 10;
-  p1.hand = [
-    { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 },
-    { id: 1, name: 'Fireball', element: 'FIRE', manaCost: 2, effectType: 'DAMAGE', value: 18 }
-  ];
+  p1.hand = [wind, fireball];
   p2.shield = 20;
   p2.hp = 100;
 
-  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null });
+  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null, card: wind });
   assert.equal(p2.shield, 10);
   assert.equal(p2.hp, 100);
 
-  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null });
+  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null, card: fireball });
   assert.equal(p2.shield, 0);
   assert.equal(p2.hp, 92);
 });
@@ -104,15 +103,16 @@ test('heal is capped at maxHp', () => {
   const duel = makeTestDuel();
   const p1 = duel.players[1];
 
+  const healCard = { id: 3, name: 'Healing Rain', element: 'WATER', manaCost: 3, effectType: 'HEAL', value: 25 };
   p1.hp = 90;
   p1.maxHp = 100;
   p1.mana = 5;
   p1.hand = [
-    { id: 3, name: 'Healing Rain', element: 'WATER', manaCost: 3, effectType: 'HEAL', value: 25 },
+    healCard,
     { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 }
   ];
 
-  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null });
+  assert.deepEqual(playCard(duel, 1, 0), { ok: true, winnerId: null, card: healCard });
   assert.equal(p1.hp, 100);
 });
 
@@ -121,16 +121,33 @@ test('lethal damage returns winnerId without auto-passing the turn', () => {
   const p1 = duel.players[1];
   const p2 = duel.players[2];
 
+  const inferno = { id: 2, name: 'Inferno Burst', element: 'FIRE', manaCost: 5, effectType: 'DAMAGE', value: 42 };
   p1.mana = 5;
-  p1.hand = [{ id: 2, name: 'Inferno Burst', element: 'FIRE', manaCost: 5, effectType: 'DAMAGE', value: 42 }];
+  p1.hand = [inferno];
   p2.hp = 20;
   p2.shield = 0;
 
   const result = playCard(duel, 1, 0);
-  assert.deepEqual(result, { ok: true, winnerId: 1 });
+  assert.deepEqual(result, { ok: true, winnerId: 1, card: inferno });
   assert.equal(p2.hp, 0);
   assert.equal(duel.turnOwner, 1);
   assert.equal(duel.turnNumber, 1);
+});
+
+test('playCard returns a copy of the played card without aliasing discardPile', () => {
+  const duel = makeTestDuel();
+  const p1 = duel.players[1];
+  const card = { id: 5, name: 'Earthen Rampart', element: 'EARTH', manaCost: 2, effectType: 'SHIELD', value: 20 };
+  p1.mana = 5;
+  p1.hand = [card];
+
+  const result = playCard(duel, 1, 0);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.card, card);
+  assert.notEqual(result.card, p1.discardPile[0]);
+
+  result.card.name = 'MUTATED';
+  assert.equal(p1.discardPile[0].name, 'Earthen Rampart');
 });
 
 test('discard reshuffle preserves all 16 cards', () => {

@@ -1,0 +1,573 @@
+html,
+body {
+  overflow-x: hidden;
+}
+
+.sf-arena {
+  position: relative;
+  width: 100%;
+  max-width: 56rem;
+  margin: 0 auto;
+}
+
+.sf-panel {
+  position: relative;
+  overflow: visible;
+}
+
+.sf-vfx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  overflow: hidden;
+}
+
+/* ---------- Card Base (5:7 Portrait) ---------- */
+.sf-card {
+  --card-accent: #a855f7;
+  --card-accent-soft: rgba(168, 85, 247, 0.24);
+  --card-frame: #7e22ce;
+  --card-frame-bright: #d8b4fe;
+  --card-bg-top: #26163a;
+  --card-bg-bottom: #120d1f;
+  --card-glow: rgba(168, 85, 247, 0.55);
+
+  position: relative;
+  aspect-ratio: 5 / 7;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px;
+  border-radius: 11px;
+  border: 2px solid var(--card-frame);
+  background:
+    radial-gradient(circle at 50% 18%, var(--card-accent-soft), transparent 62%),
+    linear-gradient(165deg, var(--card-bg-top) 0%, var(--card-bg-bottom) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+  color: #f5f5f5;
+  text-align: left;
+  user-select: none;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.sf-card::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+}
+
+.sf-card[data-element="FIRE"] {
+  --card-accent: #ff5722;
+  --card-accent-soft: rgba(255, 87, 34, 0.3);
+  --card-frame: #c2410c;
+  --card-frame-bright: #fdba74;
+  --card-bg-top: #3b1710;
+  --card-bg-bottom: #180b09;
+  --card-glow: rgba(255, 87, 34, 0.65);
+}
+
+.sf-card[data-element="WATER"] {
+  --card-accent: #00d2ff;
+  --card-accent-soft: rgba(0, 210, 255, 0.26);
+  --card-frame: #0284c7;
+  --card-frame-bright: #7dd3fc;
+  --card-bg-top: #0f293d;
+  --card-bg-bottom: #08131d;
+  --card-glow: rgba(0, 210, 255, 0.6);
+}
+
+.sf-card[data-element="EARTH"] {
+  --card-accent: #4ade80;
+  --card-accent-soft: rgba(74, 222, 128, 0.22);
+  --card-frame: #15803d;
+  --card-frame-bright: #86efac;
+  --card-bg-top: #1c2c1a;
+  --card-bg-bottom: #0e140d;
+  --card-glow: rgba(74, 222, 128, 0.55);
+}
+
+.sf-card[data-element="AIR"] {
+  --card-accent: #c084fc;
+  --card-accent-soft: rgba(192, 132, 252, 0.26);
+  --card-frame: #7e22ce;
+  --card-frame-bright: #e9d5ff;
+  --card-bg-top: #24193c;
+  --card-bg-bottom: #100b1d;
+  --card-glow: rgba(192, 132, 252, 0.6);
+}
+
+/* ---------- Card States ---------- */
+.sf-card.is-playable {
+  cursor: pointer;
+  border-color: var(--card-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 10px -1px var(--card-glow),
+    0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+.sf-card.is-playable:hover,
+.sf-card.is-playable:focus-visible {
+  transform: translateY(-10px) scale(1.04);
+  border-color: var(--card-frame-bright);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 18px 2px var(--card-glow),
+    0 14px 24px rgba(0, 0, 0, 0.65);
+  z-index: 5;
+  outline: none;
+}
+
+.sf-card.is-playable:active {
+  transform: translateY(-4px) scale(0.99);
+}
+
+.sf-card.is-unplayable {
+  opacity: 0.72;
+  filter: saturate(0.45) brightness(0.78);
+  cursor: not-allowed;
+}
+
+.sf-card.is-locked {
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+/* ---------- Card Internals ---------- */
+.sf-card-mana {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(145deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
+  border: 1.5px solid #dbeafe;
+  border-radius: 6px;
+  transform: rotate(45deg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 8px rgba(59, 130, 246, 0.6);
+}
+
+.sf-card-mana > span {
+  transform: rotate(-45deg);
+  line-height: 1;
+}
+
+.sf-card-name {
+  position: relative;
+  z-index: 2;
+  margin-left: 20px;
+  margin-bottom: 4px;
+  padding: 2px 5px 2px 7px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(11, 12, 16, 0.88), rgba(31, 40, 51, 0.75));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-card-art {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: #0b0c10;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+}
+
+.sf-card-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sf-card-footer {
+  position: relative;
+  z-index: 2;
+  margin-top: 4px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(11, 12, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.sf-card-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+
+.sf-card-element {
+  color: var(--card-frame-bright);
+}
+
+.sf-card-effect {
+  color: #e2e8f0;
+}
+
+.sf-card-value {
+  font-size: 1.28rem;
+  font-weight: 900;
+  line-height: 1.02;
+  color: #ffffff;
+  text-shadow: 0 0 10px var(--card-glow), 0 2px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* ---------- Player Hand ---------- */
+.sf-hand {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 130px;
+}
+
+.sf-hand .sf-card {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 148px;
+}
+
+@media (max-width: 639px) {
+  .sf-hand {
+    gap: 0.45rem;
+  }
+
+  .sf-hand .sf-card {
+    flex: 0 1 calc((100% - 0.9rem) / 3);
+    max-width: 112px;
+    padding: 4px;
+    border-radius: 9px;
+  }
+
+  .sf-hand .sf-card-mana {
+    width: 19px;
+    height: 19px;
+    top: 3px;
+    left: 3px;
+    font-size: 0.66rem;
+    border-radius: 4px;
+  }
+
+  .sf-hand .sf-card-name {
+    margin-left: 16px;
+    margin-bottom: 3px;
+    padding: 1px 4px 1px 5px;
+    font-size: 0.56rem;
+  }
+
+  .sf-hand .sf-card-footer {
+    margin-top: 3px;
+    padding: 2px 3px;
+  }
+
+  .sf-hand .sf-card-meta {
+    font-size: 0.45rem;
+    letter-spacing: 0.02em;
+  }
+
+  .sf-hand .sf-card-value {
+    font-size: 0.98rem;
+  }
+}
+
+/* ---------- Opponent Face-Down Hand ---------- */
+.sf-opponent-hand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 58px;
+  margin-top: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.sf-card-back {
+  position: relative;
+  width: 40px;
+  aspect-ratio: 5 / 7;
+  border-radius: 6px;
+  border: 1.5px solid #a855f7;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(168, 85, 247, 0.16) 0,
+      rgba(168, 85, 247, 0.16) 3px,
+      transparent 3px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(59, 130, 246, 0.16) 0,
+      rgba(59, 130, 246, 0.16) 3px,
+      transparent 3px,
+      transparent 6px
+    ),
+    linear-gradient(155deg, #2b1846 0%, #11162a 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.sf-card-back::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1.5px solid #d8b4fe;
+  background: radial-gradient(circle, #e9d5ff 0%, #7e22ce 85%);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+}
+
+/* ---------- Center Reveal & Recent History ---------- */
+.sf-play-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.sf-reveal-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 224px;
+  width: 100%;
+}
+
+.sf-reveal-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 0.4rem;
+  min-height: 1.2rem;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.sf-card--showcase {
+  width: 148px;
+  max-width: 44vw;
+  padding: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 0 22px 2px var(--card-glow),
+    0 12px 28px rgba(0, 0, 0, 0.75);
+}
+
+.sf-card--showcase .sf-card-mana {
+  width: 26px;
+  height: 26px;
+  font-size: 0.85rem;
+}
+
+.sf-card--showcase .sf-card-name {
+  margin-left: 22px;
+  font-size: 0.74rem;
+}
+
+.sf-card--showcase .sf-card-meta {
+  font-size: 0.6rem;
+}
+
+.sf-card--showcase .sf-card-value {
+  font-size: 1.5rem;
+}
+
+.sf-card--flying {
+  position: fixed;
+  z-index: 45;
+  margin: 0;
+  pointer-events: none;
+}
+
+.sf-recent-strip {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0 0.5rem;
+  min-height: 24px;
+}
+
+.sf-recent-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 54px;
+}
+
+.sf-card--mini {
+  width: 52px;
+  padding: 2px;
+  border-radius: 6px;
+  border-width: 1.5px;
+}
+
+.sf-card--mini .sf-card-mana {
+  width: 14px;
+  height: 14px;
+  top: 2px;
+  left: 2px;
+  font-size: 0.48rem;
+  border-width: 1px;
+  border-radius: 3px;
+}
+
+.sf-card--mini .sf-card-name {
+  display: none;
+}
+
+.sf-card--mini .sf-card-footer {
+  margin-top: 2px;
+  padding: 1px 2px;
+  border-radius: 3px;
+}
+
+.sf-card--mini .sf-card-meta {
+  display: none;
+}
+
+.sf-card--mini .sf-card-value {
+  font-size: 0.68rem;
+}
+
+.sf-recent-caption {
+  max-width: 56px;
+  font-size: 0.56rem;
+  line-height: 1.1;
+  color: #cbd5e1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Effects & Keyframes ---------- */
+.sf-projectile {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 46;
+  transform: translate(-50%, -50%);
+}
+
+.sf-float-num {
+  position: fixed;
+  z-index: 48;
+  pointer-events: none;
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 12px currentColor;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.sf-panel-effect {
+  position: absolute;
+  inset: -3px;
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.sf-heal-glow {
+  background: radial-gradient(circle at 50% 80%, rgba(74, 222, 128, 0.45), rgba(16, 185, 129, 0.14) 55%, transparent 78%);
+  border: 2px solid rgba(74, 222, 128, 0.8);
+  box-shadow: 0 0 26px rgba(74, 222, 128, 0.6);
+  animation: sf-heal-rise 0.65s ease-out forwards;
+}
+
+.sf-shield-barrier {
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.35) 75%, rgba(125, 211, 252, 0.6) 100%);
+  border: 2.5px solid #7dd3fc;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.7), inset 0 0 22px rgba(56, 189, 248, 0.35);
+  animation: sf-shield-expand 0.6s ease-out forwards;
+}
+
+.sf-shake {
+  animation: sf-panel-shake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes sf-panel-shake {
+  10%, 90% { transform: translate3d(-4px, 0, 0); }
+  20%, 80% { transform: translate3d(6px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-7px, 2px, 0); }
+  40%, 60% { transform: translate3d(7px, -2px, 0); }
+}
+
+@keyframes sf-heal-rise {
+  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  35% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { opacity: 0; transform: translateY(-14px) scale(1.03); }
+}
+
+@keyframes sf-shield-expand {
+  0% { opacity: 0.95; transform: scale(0.92); }
+  55% { opacity: 0.9; transform: scale(1.03); }
+  100% { opacity: 0; transform: scale(1.07); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-card,
+  .sf-card.is-playable:hover,
+  .sf-card.is-playable:focus-visible,
+  #opponentHpBar,
+  #playerHpBar,
+  #turnIndicator {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .sf-shake,
+  .sf-heal-glow,
+  .sf-shield-barrier {
+    animation: none !important;
+  }
+}

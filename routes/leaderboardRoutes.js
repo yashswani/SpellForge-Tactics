@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/', authCheck, async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT username, arcane_rating, wins, losses FROM users ORDER BY arcane_rating DESC LIMIT 50'
+      'SELECT username, trophies, wins, losses FROM users ORDER BY trophies DESC, wins DESC, username ASC LIMIT 50'
     );
     res.render('leaderboard', { players: result.rows });
   } catch (err) {

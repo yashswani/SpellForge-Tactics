@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Arena - SpellForge Tactics</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/cards.css">
   <style>
     body { background-color: #0B0C10; color: #E5E5E5; }
   </style>
 </head>
-<body class="flex flex-col min-h-screen justify-between p-4 max-w-4xl mx-auto relative">
+<body class="flex flex-col min-h-screen justify-between p-2 sm:p-4 sf-arena relative">
+
+  <div id="vfxLayer" class="sf-vfx-layer"></div>
 
   <!-- Game Overlay for End / Disconnect -->
   <div id="gameOverlay" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6">
@@ -21,55 +25,64 @@
   </div>
 
   <!-- Opponent Area (Top) -->
-  <div class="bg-[#1F2833] rounded-xl p-4 border border-gray-700 shadow-md">
+  <div id="opponentPanel" class="sf-panel bg-[#1F2833] rounded-xl p-3 sm:p-4 border border-gray-700 shadow-md">
     <div class="flex justify-between items-center mb-2">
-      <span id="opponentName" class="text-xl font-bold text-white">Opponent</span>
+      <span id="opponentName" class="text-lg sm:text-xl font-bold text-white">Opponent</span>
       <span id="opponentShieldText" class="text-sm font-bold text-blue-400"></span>
     </div>
     <!-- HP Bar -->
-    <div class="w-full bg-gray-900 rounded-full h-6 overflow-hidden border border-gray-700 relative">
+    <div class="w-full bg-gray-900 rounded-full h-5 sm:h-6 overflow-hidden border border-gray-700 relative">
       <div id="opponentHpBar" class="bg-[#FF2E63] h-full transition-all duration-300" style="width: 100%;"></div>
       <span id="opponentHpText" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white shadow-sm">100 / 100</span>
     </div>
+    <!-- Opponent Face-Down Hand -->
+    <div id="opponentHand" class="sf-opponent-hand" aria-label="Opponent hand"></div>
   </div>
 
   <!-- Middle Battle Area -->
-  <div class="my-6 flex flex-col items-center justify-center text-center py-4 bg-[#1F2833]/50 rounded-xl border border-gray-800">
-    <div id="turnIndicator" class="text-2xl font-extrabold tracking-wide text-yellow-400 mb-2">
+  <div class="my-3 sm:my-4 flex flex-col items-center justify-center text-center py-3 px-2 bg-[#1F2833]/50 rounded-xl border border-gray-800">
+    <div id="turnIndicator" class="text-xl sm:text-2xl font-extrabold tracking-wide text-yellow-400 mb-1">
       WAITING FOR GAME STATE...
     </div>
     <div id="battleStatus" class="text-sm text-gray-400">
       Prepare your elemental spells!
     </div>
+    <div id="playStage" class="sf-play-stage">
+      <div id="revealArea" class="sf-reveal-area">
+        <div id="revealLabel" class="sf-reveal-label"></div>
+        <div id="revealSlot"></div>
+      </div>
+      <div id="recentPlayed" class="sf-recent-strip" aria-label="Recently played cards"></div>
+    </div>
   </div>
 
   <!-- Player Area (Bottom) -->
-  <div class="bg-[#1F2833] rounded-xl p-4 border border-gray-700 shadow-md flex flex-col gap-4">
-    <div class="flex justify-between items-center">
-      <div class="flex items-center gap-3">
-        <span id="playerName" class="text-xl font-bold text-white"><%= username %></span>
-        <span id="playerShieldText" class="text-sm font-bold text-blue-400"></span>
+  <div id="playerPanel" class="sf-panel bg-[#1F2833] rounded-xl p-2 sm:p-4 border border-gray-700 shadow-md flex flex-col gap-3">
+    <div class="flex justify-between items-center gap-2">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <span id="playerName" class="text-lg sm:text-xl font-bold text-white truncate"><%= username %></span>
+        <span id="playerShieldText" class="text-sm font-bold text-blue-400 whitespace-nowrap"></span>
       </div>
       <!-- Mana Display -->
-      <div id="playerManaText" class="bg-[#3B82F6] text-white px-3 py-1 rounded-full text-sm font-bold shadow flex items-center gap-1">
+      <div id="playerManaText" class="bg-[#3B82F6] text-white px-2.5 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-bold shadow flex items-center gap-1 whitespace-nowrap">
         <svg class="w-4 h-4 fill-current text-white" viewBox="0 0 24 24"><polygon points="12 2 22 12 12 22 2 12"/></svg>
         Mana: 1 / 1
       </div>
     </div>
 
     <!-- HP Bar -->
-    <div class="w-full bg-gray-900 rounded-full h-6 overflow-hidden border border-gray-700 relative">
+    <div class="w-full bg-gray-900 rounded-full h-5 sm:h-6 overflow-hidden border border-gray-700 relative">
       <div id="playerHpBar" class="bg-[#FF2E63] h-full transition-all duration-300" style="width: 100%;"></div>
       <span id="playerHpText" class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white shadow-sm">100 / 100</span>
     </div>
 
     <!-- Player Hand Cards -->
-    <div id="playerHand" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mt-2 min-h-[120px]">
+    <div id="playerHand" class="sf-hand mt-1">
       <!-- Cards rendered dynamically -->
     </div>
 
     <!-- Action Controls -->
-    <div class="flex justify-end mt-2">
+    <div class="flex justify-end mt-1">
       <button id="endTurnBtn" disabled class="bg-gray-600 text-gray-400 font-bold py-2 px-6 rounded cursor-not-allowed opacity-50 transition-all">
         End Turn
       </button>
@@ -77,6 +90,8 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/card-art.js"></script>
+  <script src="/js/arena-effects.js"></script>
   <script>
     const socket = io();
     const roomId = sessionStorage.getItem('currentRoomId');
@@ -84,6 +99,15 @@
     const currentUsername = "<%= username %>";
 
     let currentDuelState = null;
+    let awaitingServerState = false;
+    let duelEnded = false;
+
+    const effects = window.SpellForgeArenaEffects.createController({
+      revealSlot: document.getElementById('revealSlot'),
+      revealLabel: document.getElementById('revealLabel'),
+      recentPlayed: document.getElementById('recentPlayed'),
+      vfxLayer: document.getElementById('vfxLayer')
+    });
 
     // Rejoin room for existing match
     socket.emit('REJOIN_ROOM', {
@@ -108,6 +132,19 @@
       }
     }
 
+    function getPlayerNameById(playerId) {
+      if (currentDuelState && currentDuelState.players && currentDuelState.players[playerId]) {
+        return currentDuelState.players[playerId].username;
+      }
+      return playerId === currentUserId ? currentUsername : 'Opponent';
+    }
+
+    function lockHandClicks() {
+      awaitingServerState = true;
+      const cards = document.querySelectorAll('#playerHand .sf-card');
+      cards.forEach((el) => el.classList.add('is-locked'));
+    }
+
     function renderState(duelState) {
       if (!duelState) return;
       currentDuelState = duelState;
@@ -120,16 +157,18 @@
       if (!myState) {
         myState = Object.values(duelState.players).find(p => p.username === currentUsername);
       }
-      
+
       const opponentId = duelState.playerIds.find(id => id !== (myState ? myState.userId : currentUserId));
       const opponentState = duelState.players[opponentId];
+
+      let hasAffordableCard = false;
 
       // Render Player Info
       if (myState) {
         document.getElementById('playerName').textContent = myState.username;
         document.getElementById('playerHpText').textContent = `${myState.hp} / ${myState.maxHp}`;
         document.getElementById('playerHpBar').style.width = `${Math.max(0, (myState.hp / myState.maxHp) * 100)}%`;
-        document.getElementById('playerShieldText').textContent = myState.shield > 0 ? `🛡️ ${myState.shield}` : '';
+        document.getElementById('playerShieldText').textContent = myState.shield > 0 ? `Shield: ${myState.shield}` : '';
         document.getElementById('playerManaText').innerHTML = `
           <svg class="w-4 h-4 fill-current text-white" viewBox="0 0 24 24"><polygon points="12 2 22 12 12 22 2 12"/></svg>
           Mana: ${myState.mana} / ${myState.maxMana}
@@ -139,42 +178,34 @@
         const handContainer = document.getElementById('playerHand');
         handContainer.innerHTML = '';
         myState.hand.forEach((card, index) => {
-          const cardEl = document.createElement('div');
+          const affordable = myState.mana >= card.manaCost;
+          if (affordable) hasAffordableCard = true;
 
-          let borderColor = '#A855F7';
-          if (card.element === 'FIRE') borderColor = '#FF4500';
-          else if (card.element === 'WATER') borderColor = '#00D2FF';
-          else if (card.element === 'EARTH') borderColor = '#32CD32';
-          else if (card.element === 'AIR') borderColor = '#A855F7';
+          const canPlay = isMyTurn && affordable && !duelEnded;
+          const cardClasses = [
+            canPlay ? 'is-playable' : 'is-unplayable',
+            awaitingServerState ? 'is-locked' : ''
+          ].filter(Boolean).join(' ');
 
-          const canPlay = isMyTurn && myState.mana >= card.manaCost;
-
-          cardEl.className = `bg-[#1F2833] rounded-lg p-3 border-2 flex flex-col justify-between transition-all select-none ${
-            canPlay ? 'cursor-pointer hover:-translate-y-1 hover:shadow-lg' : 'opacity-50 cursor-not-allowed'
-          }`;
-          cardEl.style.borderColor = borderColor;
+          const cardEl = effects.buildCardElement(card, cardClasses);
           if (canPlay) {
-            cardEl.style.boxShadow = `0 0 10px ${borderColor}`;
-          }
+            cardEl.setAttribute('role', 'button');
+            cardEl.setAttribute('tabindex', '0');
+            cardEl.setAttribute('aria-label', `${card.name}, ${card.manaCost} mana, ${card.effectType} ${card.value}`);
 
-          cardEl.innerHTML = `
-            <div class="flex justify-between items-center mb-1">
-              <span class="font-bold text-sm text-white">${card.name}</span>
-              <span class="inline-flex items-center text-xs px-1.5 py-0.5 rounded-full bg-[#3B82F6] text-white font-semibold">
-                <svg class="w-3 h-3 mr-0.5 fill-current" viewBox="0 0 24 24"><polygon points="12 2 22 12 12 22 2 12"/></svg>
-                ${card.manaCost}
-              </span>
-            </div>
-            <div class="text-xs text-gray-400 capitalize mb-2">${card.element.toLowerCase()}</div>
-            <div class="text-xs font-semibold text-gray-100">
-              ${card.effectType}: ${card.value}
-            </div>
-          `;
-
-          if (canPlay) {
-            cardEl.addEventListener('click', () => {
+            const triggerPlay = () => {
+              if (awaitingServerState || duelEnded) return;
               if (currentDuelState && currentDuelState.turnOwner === currentUserId) {
+                lockHandClicks();
                 socket.emit('PLAY_CARD', { roomId, cardIndex: index });
+              }
+            };
+
+            cardEl.addEventListener('click', triggerPlay);
+            cardEl.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerPlay();
               }
             });
           }
@@ -188,18 +219,39 @@
         document.getElementById('opponentName').textContent = opponentState.username;
         document.getElementById('opponentHpText').textContent = `${opponentState.hp} / ${opponentState.maxHp}`;
         document.getElementById('opponentHpBar').style.width = `${Math.max(0, (opponentState.hp / opponentState.maxHp) * 100)}%`;
-        document.getElementById('opponentShieldText').textContent = opponentState.shield > 0 ? `🛡️ ${opponentState.shield}` : '';
+        document.getElementById('opponentShieldText').textContent = opponentState.shield > 0 ? `Shield: ${opponentState.shield}` : '';
+
+        const opponentHand = document.getElementById('opponentHand');
+        opponentHand.innerHTML = '';
+        const handCount = typeof opponentState.handCount === 'number' ? opponentState.handCount : 0;
+        for (let i = 0; i < handCount; i++) {
+          const backEl = document.createElement('div');
+          backEl.className = 'sf-card-back';
+          backEl.setAttribute('aria-hidden', 'true');
+          opponentHand.appendChild(backEl);
+        }
       }
 
       // Render Turn Controls
       const turnIndicator = document.getElementById('turnIndicator');
+      const battleStatus = document.getElementById('battleStatus');
       const endTurnBtn = document.getElementById('endTurnBtn');
 
       if (isMyTurn) {
         turnIndicator.textContent = "YOUR TURN";
         turnIndicator.className = "text-xl font-bold text-green-400 animate-pulse";
-        endTurnBtn.disabled = false;
-        endTurnBtn.className = "bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-6 rounded transition-colors cursor-pointer shadow-md";
+        endTurnBtn.disabled = duelEnded;
+        endTurnBtn.className = duelEnded
+          ? "bg-gray-600 text-gray-400 font-bold py-2 px-6 rounded cursor-not-allowed opacity-50"
+          : "bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-6 rounded transition-colors cursor-pointer shadow-md";
+
+        if (!hasAffordableCard) {
+          battleStatus.textContent = "No playable card. Press End Turn.";
+          battleStatus.className = "text-sm font-semibold text-amber-300";
+        } else {
+          battleStatus.textContent = "Select a spell to cast.";
+          battleStatus.className = "text-sm text-gray-400";
+        }
       } else {
         const activePlayer = duelState.players[duelState.turnOwner];
         const activeName = activePlayer ? activePlayer.username : 'Opponent';
@@ -207,50 +259,116 @@
         turnIndicator.className = "text-xl font-bold text-yellow-400";
         endTurnBtn.disabled = true;
         endTurnBtn.className = "bg-gray-600 text-gray-400 font-bold py-2 px-6 rounded cursor-not-allowed opacity-50";
+        battleStatus.textContent = "Prepare your elemental spells!";
+        battleStatus.className = "text-sm text-gray-400";
       }
     }
 
+    socket.on('CARD_PLAYED', (data) => {
+      if (!data || !data.card) return;
+      const isMine = data.playerId === currentUserId;
+      const ownerPanel = document.getElementById(isMine ? 'playerPanel' : 'opponentPanel');
+      const targetPanel = document.getElementById(isMine ? 'opponentPanel' : 'playerPanel');
+      const ownerName = getPlayerNameById(data.playerId);
+
+      effects.enqueueCardPlay({
+        card: data.card,
+        ownerName,
+        ownerPanel,
+        targetPanel
+      });
+    });
+
     socket.on('DUEL_STARTED', (duelState) => {
+      awaitingServerState = false;
       renderState(duelState);
     });
 
     socket.on('STATE_UPDATED', (duelState) => {
-      renderState(duelState);
+      effects.enqueueAfterAnimations(() => {
+        awaitingServerState = false;
+        renderState(duelState);
+      });
     });
 
     socket.on('DUEL_ENDED', (data) => {
-      const isWinner = data.winnerId === currentUserId;
-      const overlay = document.getElementById('gameOverlay');
-      const overlayMsg = document.getElementById('overlayMessage');
-      const overlayNote = document.getElementById('overlayNote');
-      overlayMsg.textContent = isWinner ? "VICTORY! You defeated your opponent!" : "DEFEAT! You were vanquished!";
-      overlayMsg.className = isWinner ? "text-3xl font-bold text-green-400 mb-4" : "text-3xl font-bold text-red-500 mb-4";
-      if (data.isPractice) {
-        overlayNote.textContent = "Practice match: no rating change";
-        overlayNote.classList.remove('hidden');
-      } else {
-        overlayNote.textContent = "";
-        overlayNote.classList.add('hidden');
-      }
-      overlay.classList.remove('hidden');
-      setTimeout(() => {
-        window.location.href = '/lobby';
-      }, 4000);
+      duelEnded = true;
+      lockHandClicks();
+
+      effects.enqueueAfterAnimations(() => {
+        const isWinner = data.winnerId === currentUserId;
+        const overlay = document.getElementById('gameOverlay');
+        const overlayMsg = document.getElementById('overlayMessage');
+        const overlayNote = document.getElementById('overlayNote');
+        overlayMsg.textContent = isWinner ? "VICTORY! You defeated your opponent!" : "DEFEAT! You were vanquished!";
+        overlayMsg.className = isWinner ? "text-3xl font-bold text-green-400 mb-4" : "text-3xl font-bold text-red-500 mb-4";
+
+        const notes = [];
+        if (data.isPractice) {
+          notes.push("Practice match: no rating change");
+        } else if (data.rewards) {
+          const trophyChange = isWinner ? data.rewards.winnerChange : data.rewards.loserChange;
+          const formattedTrophies = trophyChange > 0 ? `+${trophyChange}` : `${trophyChange}`;
+          notes.push(`Trophies: ${formattedTrophies}`);
+          if (isWinner && data.rewards.winnerGold) {
+            notes.push(`Gold: +${data.rewards.winnerGold}`);
+          }
+        }
+
+        if (notes.length > 0) {
+          overlayNote.textContent = notes.join(" | ");
+          overlayNote.classList.remove('hidden');
+        } else {
+          overlayNote.textContent = "";
+          overlayNote.classList.add('hidden');
+        }
+
+        overlay.classList.remove('hidden');
+        setTimeout(() => {
+          window.location.href = '/lobby';
+        }, 4000);
+      });
     });
 
     socket.on('OPPONENT_DISCONNECTED', (data) => {
-      const overlay = document.getElementById('gameOverlay');
-      const overlayMsg = document.getElementById('overlayMessage');
-      overlayMsg.textContent = "Opponent disconnected! Victory is yours!";
-      overlayMsg.className = "text-3xl font-bold text-green-400 mb-4";
-      overlay.classList.remove('hidden');
-      setTimeout(() => {
-        window.location.href = '/lobby';
-      }, 3000);
+      duelEnded = true;
+      lockHandClicks();
+
+      effects.enqueueAfterAnimations(() => {
+        const overlay = document.getElementById('gameOverlay');
+        const overlayMsg = document.getElementById('overlayMessage');
+        const overlayNote = document.getElementById('overlayNote');
+        overlayMsg.textContent = "Opponent disconnected! Victory is yours!";
+        overlayMsg.className = "text-3xl font-bold text-green-400 mb-4";
+
+        const notes = [];
+        if (data && data.rewards) {
+          const formattedTrophies = data.rewards.winnerChange > 0 ? `+${data.rewards.winnerChange}` : `${data.rewards.winnerChange}`;
+          notes.push(`Trophies: ${formattedTrophies}`);
+          if (data.rewards.winnerGold) {
+            notes.push(`Gold: +${data.rewards.winnerGold}`);
+          }
+        }
+
+        if (notes.length > 0) {
+          overlayNote.textContent = notes.join(" | ");
+          overlayNote.classList.remove('hidden');
+        } else {
+          overlayNote.textContent = "";
+          overlayNote.classList.add('hidden');
+        }
+
+        overlay.classList.remove('hidden');
+        setTimeout(() => {
+          window.location.href = '/lobby';
+        }, 3000);
+      });
     });
 
     document.getElementById('endTurnBtn').addEventListener('click', () => {
+      if (duelEnded || awaitingServerState) return;
       if (currentDuelState && currentDuelState.turnOwner === currentUserId) {
+        lockHandClicks();
         socket.emit('END_TURN', { roomId });
       }
     });

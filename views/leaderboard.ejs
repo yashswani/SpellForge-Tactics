@@ -34,7 +34,7 @@
             <tr class="border-b border-gray-700 text-gray-400 text-sm">
               <th class="py-3 px-4 text-center">Rank</th>
               <th class="py-3 px-4">Wizard</th>
-              <th class="py-3 px-4 text-center">Arcane Rating</th>
+              <th class="py-3 px-4 text-center">Trophies</th>
               <th class="py-3 px-4 text-center">Wins</th>
               <th class="py-3 px-4 text-center">Losses</th>
             </tr>
@@ -60,7 +60,7 @@
               <tr class="hover:bg-gray-800/40 transition-colors">
                 <td class="py-3 px-4 text-center <%= rankClass %>"><%= badge %></td>
                 <td class="py-3 px-4 font-semibold text-white"><%= player.username %></td>
-                <td class="py-3 px-4 text-center font-bold text-[#A855F7]"><%= player.arcane_rating %></td>
+                <td class="py-3 px-4 text-center font-bold text-[#A855F7]"><%= player.trophies %></td>
                 <td class="py-3 px-4 text-center text-green-400 font-semibold"><%= player.wins %></td>
                 <td class="py-3 px-4 text-center text-red-400 font-semibold"><%= player.losses %></td>
               </tr>
