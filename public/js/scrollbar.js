@@ -109,6 +109,12 @@
       ro.observe(scrollEl);
     }
 
+    let mo = null;
+    if (typeof MutationObserver === 'function') {
+      mo = new MutationObserver(sync);
+      mo.observe(scrollEl, { childList: true });
+    }
+
     function setElement(element) {
       track.dataset.element = element || 'ALL';
       sync();

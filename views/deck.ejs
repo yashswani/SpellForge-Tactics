@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title>Deck Builder - SpellForge Tactics</title>
+  <title>Spellbook - SpellForge Tactics</title>
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/menu.css">
+  <link rel="stylesheet" href="/css/deckbook.css">
 </head>
 <body class="sf-menu-body">
   <!-- In-page Upgrade Confirm Modal -->
@@ -22,15 +23,33 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Sheet Backdrop -->
+  <!-- In-page Unsaved Leave Confirm Modal -->
+  <div id="leaveConfirmModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="leaveModalTitle">
+    <div class="sf-menu-panel sf-upgrade-modal">
+      <h2 id="leaveModalTitle" class="sf-upgrade-modal-title">Unsaved Deck</h2>
+      <p class="sf-upgrade-modal-details">You have unsaved changes to your battle deck. Leave without saving?</p>
+      <div class="sf-upgrade-modal-actions">
+        <button id="stayBtn" type="button" class="sf-btn sf-btn-ghost">Stay</button>
+        <button id="discardLeaveBtn" type="button" class="sf-btn sf-btn-primary">Leave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card View Backdrop -->
   <div id="detailsBackdrop" class="sf-details-backdrop hidden"></div>
 
-  <main class="sf-menu-shell sf-deck-shell">
-    <!-- Compact Header -->
-    <header class="sf-lobby-top sf-deck-top">
-      <div class="sf-deck-head-left">
-        <span class="sf-deck-head-title">Deck</span>
-        <span class="sf-deck-head-user"><%= username %></span>
+  <!-- Card View (bottom sheet on phones, modal on desktop) -->
+  <aside id="cardDetailsPanel" class="sb-details-sheet" aria-label="Selected card details" aria-hidden="true">
+    <div class="sf-details-handle" aria-hidden="true"></div>
+    <button id="closeDetailsBtn" type="button" class="sf-details-close" aria-label="Close card details">×</button>
+    <div id="detailsContent" class="sb-details-content"></div>
+  </aside>
+
+  <main class="sf-menu-shell sb-shell">
+    <header class="sb-header">
+      <div class="sb-header-left">
+        <h1 class="sb-title">Spellbook</h1>
+        <span class="sb-user"><%= username %></span>
       </div>
 
       <div class="sf-currency-group">
@@ -53,17 +72,27 @@
       </div>
     </header>
 
-    <!-- Compact Active Deck Strip -->
-    <section class="sf-menu-panel sf-deck-panel" aria-label="Selected deck">
-      <div class="sf-deck-summary">
-        <div class="sf-deck-stat-inline">
-          <span class="sf-deck-stat-label">Deck</span>
-          <span id="deckCount" class="sf-deck-stat-value"><%= selectedIds.length %>/8</span>
+    <div class="sb-book">
+      <!-- Left Page: Battle Deck -->
+      <section class="sb-page sb-deck-page" aria-label="Battle deck">
+        <div class="sb-deck-bar">
+          <div class="sb-deck-stats">
+            <span class="sb-stat-pill"><span>Deck</span> <strong id="deckCount"><%= selectedIds.length %>/8</strong></span>
+            <span class="sb-stat-pill"><span>Avg</span> <strong id="deckAvgMana"><%= avgMana.toFixed(1) %></strong></span>
+            <span id="unsavedBadge" class="sb-unsaved-pill hidden">Unsaved</span>
+          </div>
+
+          <form id="deckForm" method="POST" action="/deck" class="sb-save-form">
+            <input id="deckCardIdsInput" type="hidden" name="cardIds" value="<%= selectedIds.join(',') %>">
+            <button id="saveDeckBtn" type="submit" class="sf-btn sf-btn-primary sb-save-btn">Save Deck</button>
+          </form>
         </div>
-        <div class="sf-deck-stat-inline">
-          <span class="sf-deck-stat-label">Avg</span>
-          <span id="deckAvgMana" class="sf-deck-stat-value"><%= avgMana.toFixed(1) %></span>
+
+        <div id="swapBanner" class="sb-swap-banner hidden" role="status" aria-live="polite">
+          <span id="swapBannerText">Tap a deck slot to swap.</span>
+          <button id="cancelSwapBtn" type="button" class="sb-swap-cancel">Cancel</button>
         </div>
+
         <% if (error) { %>
           <div id="deckStatus" class="sf-deck-status is-error" role="status" aria-live="polite"><%= error %></div>
         <% } else if (saved) { %>
@@ -71,47 +100,55 @@
         <% } else { %>
           <div id="deckStatus" class="sf-deck-status hidden" role="status" aria-live="polite"></div>
         <% } %>
-        <form id="deckForm" method="POST" action="/deck" class="sf-deck-save-form">
-          <input id="deckCardIdsInput" type="hidden" name="cardIds" value="<%= selectedIds.join(',') %>">
-          <button id="saveDeckBtn" type="submit" class="sf-btn sf-btn-primary sf-deck-save-btn">
-            Save Deck
-          </button>
-        </form>
-      </div>
 
-      <div id="deckSlots" class="sf-deck-slots sf-deck-slots--strip" aria-label="8 deck slots"></div>
-    </section>
+        <div id="deckSlots" class="sb-deck-grid" aria-label="8 battle deck slots"></div>
 
-    <!-- Main Collection + Details Panel -->
-    <div class="sf-deck-workspace">
-      <section class="sf-menu-panel sf-collection-panel" aria-label="All 80 cards">
-        <div class="sf-collection-top">
-          <div class="sf-filter-bar" role="group" aria-label="Filter cards by element">
-            <button type="button" class="sf-filter-btn is-active" data-element="ALL" aria-pressed="true">All</button>
-            <button type="button" class="sf-filter-btn" data-element="FIRE" aria-pressed="false">Fire</button>
-            <button type="button" class="sf-filter-btn" data-element="WATER" aria-pressed="false">Water</button>
-            <button type="button" class="sf-filter-btn" data-element="EARTH" aria-pressed="false">Earth</button>
-            <button type="button" class="sf-filter-btn" data-element="AIR" aria-pressed="false">Air</button>
+        <div class="sb-analytics" aria-label="Deck mana curve and element balance">
+          <div class="sb-curve-box">
+            <span class="sb-mini-heading">Mana Curve</span>
+            <div id="manaCurve" class="sb-curve-bars"></div>
           </div>
-          <p class="sf-earn-hint">Earn gold &amp; card copies from ranked wins and reward chests.</p>
-        </div>
-
-        <div class="sf-sb-wrap sf-pool-wrap">
-          <div id="cardPool" class="sf-card-pool"></div>
+          <div class="sb-balance-box">
+            <span class="sb-mini-heading">Elements</span>
+            <div id="elementBalance" class="sb-balance-list"></div>
+          </div>
         </div>
       </section>
 
-      <!-- Card Details Panel (side panel on desktop, bottom sheet on phone) -->
-      <aside id="cardDetailsPanel" class="sf-menu-panel sf-details-panel" aria-label="Selected card details">
-        <div class="sf-details-handle" aria-hidden="true"></div>
-        <button id="closeDetailsBtn" type="button" class="sf-details-close" aria-label="Close card details">×</button>
-        <div id="detailsContent" class="sf-details-content">
-          <p class="sf-details-empty">Select a card to view rules, toggle deck membership, or upgrade.</p>
+      <!-- Right Page: Card Collection -->
+      <section class="sb-page sb-collection-page" aria-label="Card collection">
+        <div class="sb-collection-controls">
+          <div class="sb-element-tabs" role="tablist" aria-label="Filter cards by element">
+            <button type="button" class="sb-el-tab is-active" data-element="ALL" role="tab" aria-selected="true">All</button>
+            <button type="button" class="sb-el-tab" data-element="FIRE" role="tab" aria-selected="false">Fire</button>
+            <button type="button" class="sb-el-tab" data-element="WATER" role="tab" aria-selected="false">Water</button>
+            <button type="button" class="sb-el-tab" data-element="EARTH" role="tab" aria-selected="false">Earth</button>
+            <button type="button" class="sb-el-tab" data-element="AIR" role="tab" aria-selected="false">Air</button>
+          </div>
+
+          <div class="sb-search-row">
+            <input id="cardSearchInput" type="search" class="sb-search-input" placeholder="Search spells..." aria-label="Search cards by name">
+            <select id="cardSortSelect" class="sb-sort-select" aria-label="Sort cards">
+              <option value="DEFAULT">Order</option>
+              <option value="COST_ASC">Cost ↑</option>
+              <option value="COST_DESC">Cost ↓</option>
+              <option value="LEVEL_DESC">Level ↓</option>
+              <option value="NAME_ASC">A–Z</option>
+            </select>
+          </div>
+
+          <div class="sb-filter-chips">
+            <button type="button" id="filterOwnedBtn" class="sb-chip" aria-pressed="false">Owned</button>
+            <button type="button" id="filterUpgradableBtn" class="sb-chip" aria-pressed="false">Upgradable</button>
+          </div>
         </div>
-      </aside>
+
+        <div class="sf-sb-wrap sb-pool-wrap">
+          <div id="cardPool" class="sb-pool-grid"></div>
+        </div>
+      </section>
     </div>
 
-    <!-- Bottom Navigation Bar -->
     <nav class="sf-bottom-nav" aria-label="Main navigation">
       <a href="/lobby" class="sf-nav-item">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
