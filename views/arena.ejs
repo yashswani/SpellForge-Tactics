@@ -32,6 +32,8 @@
       <button id="historyCloseBtn" type="button" class="sf-history-close" aria-label="Close history">Close</button>
     </div>
     <div id="recentPlayed" class="sf-recent-strip" aria-label="Recently played cards"></div>
+    <div class="sf-battle-log-title">Battle Log</div>
+    <div id="battleLog" class="sf-battle-log" role="log" aria-label="Battle log"></div>
   </aside>
 
   <main class="sf-shell">
@@ -126,6 +128,9 @@
         </div>
         <div id="battleStatus" class="sf-battle-status">
           Prepare your elemental spells!
+        </div>
+        <div class="sf-turn-timer-track" aria-hidden="true">
+          <div id="turnTimerFill" class="sf-turn-timer-fill"></div>
         </div>
       </div>
 
@@ -266,6 +271,40 @@
     let selectedCardIndex = null;
     let lastPointerType = 'mouse';
     let pendingBurnPlays = [];
+    let turnTimerHandle = null;
+    let turnTimerDeadline = 0;
+    let turnTimerDuration = 30000;
+
+    const turnTimerFill = document.getElementById('turnTimerFill');
+
+    function updateTurnTimerBar() {
+      if (!turnTimerFill) return;
+      if (!turnTimerDeadline || duelEnded) {
+        turnTimerFill.style.width = '0%';
+        turnTimerFill.classList.remove('is-warning');
+        return;
+      }
+      const remaining = Math.max(0, turnTimerDeadline - Date.now());
+      const pct = Math.max(0, Math.min(100, (remaining / turnTimerDuration) * 100));
+      turnTimerFill.style.width = `${pct}%`;
+      turnTimerFill.classList.toggle('is-warning', remaining > 0 && remaining <= 10000);
+    }
+
+    function applyTurnTimer(timerInfo) {
+      if (turnTimerHandle !== null) {
+        clearInterval(turnTimerHandle);
+        turnTimerHandle = null;
+      }
+      if (!timerInfo || !timerInfo.durationMs || duelEnded) {
+        turnTimerDeadline = 0;
+        updateTurnTimerBar();
+        return;
+      }
+      turnTimerDuration = Number(timerInfo.durationMs) || 30000;
+      turnTimerDeadline = Date.now() + Math.max(0, Number(timerInfo.remainingMs) || 0);
+      updateTurnTimerBar();
+      turnTimerHandle = setInterval(updateTurnTimerBar, 100);
+    }
 
     const historyToggleBtn = document.getElementById('historyToggleBtn');
     const historyCloseBtn = document.getElementById('historyCloseBtn');
@@ -279,6 +318,7 @@
       revealLabel: document.getElementById('revealLabel'),
       previewOverlay: document.getElementById('previewOverlay'),
       recentPlayed: document.getElementById('recentPlayed'),
+      battleLog: document.getElementById('battleLog'),
       historyCount: document.getElementById('historyCount'),
       vfxLayer: document.getElementById('vfxLayer')
     });
@@ -622,6 +662,39 @@
         ownerPanel,
         targetPanel
       });
+
+      const targetName = getPlayerNameById(
+        currentDuelState && currentDuelState.playerIds
+          ? currentDuelState.playerIds.find((id) => id !== data.playerId)
+          : null
+      );
+      const eff = String(data.card.effectType || '').toUpperCase();
+      if (eff === 'DAMAGE') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: ${data.card.value} dmg to ${targetName}`, 'damage');
+      } else if (eff === 'PIERCE') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: ${data.card.value} piercing dmg to ${targetName}`, 'damage');
+      } else if (eff === 'DRAIN') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: ${data.card.value} drain on ${targetName}`, 'damage');
+      } else if (eff === 'BURN') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: burn ${data.card.value}/t on ${targetName}`, 'burn');
+      } else if (eff === 'HEAL') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: healed ${data.card.value} HP`, 'heal');
+      } else if (eff === 'SHIELD') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: +${data.card.value} shield`, 'shield');
+      } else if (eff === 'DRAW') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: drew ${data.card.value}`, 'info');
+      } else if (eff === 'MANA') {
+        effects.addLogEntry(`${ownerName} cast ${data.card.name}: +${data.card.value} mana`, 'info');
+      }
+    });
+
+    socket.on('TURN_TIMEOUT', (data) => {
+      if (!data) return;
+      const name = data.username || 'Player';
+      const text = data.forfeited
+        ? `${name} timed out (${data.count}/3) and forfeited`
+        : `${name} timed out (${data.count}/3)`;
+      effects.addLogEntry(text, 'timeout');
     });
 
     socket.on('TOSS_RESULT', (data) => {
@@ -632,6 +705,7 @@
     socket.on('DUEL_STARTED', (duelState) => {
       awaitingServerState = false;
       renderState(duelState);
+      applyTurnTimer(duelState && duelState.turnTimer);
       if (duelState && duelState.phase === 'toss') {
         toss.show(duelState);
       } else {
@@ -700,12 +774,27 @@
       const burnPlaysForState = pendingBurnPlays;
       pendingBurnPlays = [];
       effects.enqueueAfterAnimations(async () => {
-        const ticks = detectBurnTicks(currentDuelState, duelState, burnPlaysForState);
+        const prevState = currentDuelState;
+        const ticks = detectBurnTicks(prevState, duelState, burnPlaysForState);
         for (const tick of ticks) {
+          const tickTargetName = tick.targetPanel && tick.targetPanel.id === 'playerPanel'
+            ? getPlayerNameById(currentUserId)
+            : getPlayerNameById(duelState.playerIds.find((id) => id !== currentUserId));
+          effects.addLogEntry(`Burn dealt ${tick.damage} to ${tickTargetName}`, 'burn');
           await effects.playBurnTick(tick);
         }
+
+        if (prevState && prevState.phase === 'play' && duelState && duelState.phase === 'play' && duelState.turnNumber > prevState.turnNumber) {
+          const nextOwnerName = getPlayerNameById(duelState.turnOwner);
+          effects.addLogEntry(`Turn ${duelState.turnNumber}: ${nextOwnerName}'s turn`, 'turn');
+          if (Number(duelState.suddenDeathDamage) > 0) {
+            effects.addLogEntry(`Sudden death dealt ${duelState.suddenDeathDamage} to ${nextOwnerName}`, 'sudden');
+          }
+        }
+
         awaitingServerState = false;
         renderState(duelState);
+        applyTurnTimer(duelState && duelState.turnTimer);
         if (duelState && duelState.phase === 'toss') {
           toss.show(duelState);
         } else {
@@ -716,6 +805,7 @@
 
     socket.on('DUEL_ENDED', (data) => {
       duelEnded = true;
+      applyTurnTimer(null);
       lockHandClicks();
 
       effects.enqueueAfterAnimations(() => {
@@ -762,6 +852,7 @@
 
     socket.on('OPPONENT_DISCONNECTED', (data) => {
       duelEnded = true;
+      applyTurnTimer(null);
       lockHandClicks();
 
       effects.enqueueAfterAnimations(() => {

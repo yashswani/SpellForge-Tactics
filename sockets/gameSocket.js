@@ -6,6 +6,13 @@ const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/prog
 const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
 const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
 const {
+  TURN_DURATION_MS,
+  getRemainingMs,
+  isStaleTimer,
+  recordTimeout,
+  resetTimeout
+} = require('../game/turnTimer');
+const {
   findHumanPair,
   isEligibleForBotFallback,
   pickClosestBot,
@@ -34,6 +41,8 @@ const activeDuels = Object.create(null);
 const disconnectTimers = new Map();
 const botTimers = new Map();
 const tossTimers = new Map();
+const turnTimers = new Map();
+const timeoutStreaks = new Map();
 const botPlayersByRoom = new Map();
 const busyBotIds = new Set();
 const pendingUsers = new Set();
@@ -59,6 +68,28 @@ function clearTossTimer(roomId) {
   }
 }
 
+function clearTurnTimer(roomId) {
+  const entry = turnTimers.get(roomId);
+  if (entry) {
+    clearTimeout(entry.handle);
+    turnTimers.delete(roomId);
+  }
+}
+
+function getTurnTimerView(roomId, duel) {
+  if (!duel || duel.phase !== 'play') return null;
+  if (isBotPlayer(roomId, duel.turnOwner)) return null;
+  const entry = turnTimers.get(roomId);
+  if (!entry || entry.turnNumber !== duel.turnNumber || entry.turnOwner !== duel.turnOwner) {
+    return null;
+  }
+  return {
+    durationMs: TURN_DURATION_MS,
+    remainingMs: getRemainingMs(entry.deadlineMs),
+    turnNumber: duel.turnNumber
+  };
+}
+
 function stopMatchmakingLoopIfEmpty() {
   if (queue.length === 0 && matchmakingTimer !== null) {
     clearInterval(matchmakingTimer);
@@ -77,6 +108,7 @@ function cleanupDuel(roomId, duel) {
   delete activeDuels[roomId];
   clearBotTimer(roomId);
   clearTossTimer(roomId);
+  clearTurnTimer(roomId);
   const botSet = botPlayersByRoom.get(roomId);
   if (botSet) {
     for (const botId of botSet) {
@@ -87,6 +119,7 @@ function cleanupDuel(roomId, duel) {
   if (duel) {
     for (const id of duel.playerIds) {
       const key = `${roomId}:${id}`;
+      timeoutStreaks.delete(key);
       if (disconnectTimers.has(key)) {
         clearTimeout(disconnectTimers.get(key));
         disconnectTimers.delete(key);
@@ -192,6 +225,7 @@ function finishToss(io, roomId, duel) {
       tossTimers.delete(roomId);
     }
     if (activeDuels[roomId] !== duel) return;
+    scheduleTurnTimer(io, roomId, duel);
     emitState(io, duel, 'STATE_UPDATED');
     scheduleBotTurn(io, roomId, duel);
   }, TOSS_REVEAL_MS);
@@ -220,15 +254,65 @@ function startToss(io, roomId, duel) {
 
 function emitState(io, duel, eventName) {
   const arena = duel.arena || getArenaForTrophies(0);
+  const turnTimer = getTurnTimerView(duel.roomId, duel);
   for (const id of duel.playerIds) {
     const player = duel.players[id];
     if (player && player.socketId) {
       io.to(player.socketId).emit(eventName, {
         ...getPlayerView(duel, id),
-        arena
+        arena,
+        turnTimer
       });
     }
   }
+}
+
+function scheduleTurnTimer(io, roomId, duel) {
+  clearTurnTimer(roomId);
+  if (!duel || activeDuels[roomId] !== duel || duel.phase !== 'play') return;
+  if (isBotPlayer(roomId, duel.turnOwner)) return;
+
+  const expectedTurnNumber = duel.turnNumber;
+  const expectedTurnOwner = duel.turnOwner;
+  const deadlineMs = Date.now() + TURN_DURATION_MS;
+
+  const handle = setTimeout(async () => {
+    const currentEntry = turnTimers.get(roomId);
+    if (currentEntry && currentEntry.handle === handle) {
+      turnTimers.delete(roomId);
+    }
+    if (activeDuels[roomId] !== duel) return;
+    if (isStaleTimer(duel, expectedTurnNumber, expectedTurnOwner)) return;
+
+    const timedOutPlayer = duel.players[expectedTurnOwner];
+    const streakKey = `${roomId}:${expectedTurnOwner}`;
+    const { count, forfeited } = recordTimeout(timeoutStreaks, streakKey);
+
+    io.to(roomId).emit('TURN_TIMEOUT', {
+      playerId: expectedTurnOwner,
+      username: timedOutPlayer ? timedOutPlayer.username : 'Player',
+      count,
+      forfeited
+    });
+
+    if (forfeited) {
+      const winnerId = duel.playerIds.find(id => id !== expectedTurnOwner);
+      await emitOrFinish(io, roomId, duel, winnerId);
+      return;
+    }
+
+    const result = endTurn(duel, expectedTurnOwner);
+    if (result.ok) {
+      await emitOrFinish(io, roomId, duel, result.winnerId);
+    }
+  }, TURN_DURATION_MS);
+
+  turnTimers.set(roomId, {
+    handle,
+    deadlineMs,
+    turnNumber: expectedTurnNumber,
+    turnOwner: expectedTurnOwner
+  });
 }
 
 async function finishDuel(roomId, duel, winnerId, loserId) {
@@ -387,6 +471,7 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
   }
 
   if (winnerId !== null) {
+    clearTurnTimer(roomId);
     const winner = duel.players[winnerId];
     const loserId = duel.playerIds.find(id => id !== winnerId);
     const loser = duel.players[loserId];
@@ -406,6 +491,7 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
     return;
   }
 
+  scheduleTurnTimer(io, roomId, duel);
   emitState(io, duel, 'STATE_UPDATED');
   scheduleBotTurn(io, roomId, duel);
 }
@@ -722,7 +808,8 @@ function initGameSockets(io) {
       socket.join(roomId);
       socket.emit('STATE_UPDATED', {
         ...getPlayerView(duel, socket.userId),
-        arena: duel.arena || getArenaForTrophies(0)
+        arena: duel.arena || getArenaForTrophies(0),
+        turnTimer: getTurnTimerView(roomId, duel)
       });
     });
 
@@ -736,6 +823,7 @@ function initGameSockets(io) {
       const result = playCard(duel, socket.userId, cardIndex);
       if (!result.ok) return;
 
+      resetTimeout(timeoutStreaks, `${roomId}:${socket.userId}`);
       await emitOrFinish(io, roomId, duel, result.winnerId, result.card, socket.userId);
     });
 
@@ -749,6 +837,7 @@ function initGameSockets(io) {
       const result = endTurn(duel, socket.userId);
       if (!result.ok) return;
 
+      resetTimeout(timeoutStreaks, `${roomId}:${socket.userId}`);
       await emitOrFinish(io, roomId, duel, result.winnerId);
     });
 

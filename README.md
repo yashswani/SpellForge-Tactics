@@ -1,107 +1,113 @@
 # SpellForge Tactics
 
-A real-time 1v1 elemental card duel game. Two mages face off, casting Fire, Water, Earth, and Air spells to manage mana, shields, and HP until one is defeated.
+A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Express, Socket.io, EJS, and PostgreSQL. Two mages battle across 5 themed arenas using customizable 8-card decks drawn from 80 elemental spells.
 
 ## Tech Stack
 
-- **Backend:** Node.js, Express.js
-- **Real-time:** Socket.io
-- **Database:** PostgreSQL (hosted on Neon.tech)
-- **Auth:** express-session, bcryptjs
-- **Views:** EJS + Tailwind CSS (via CDN)
+- **Backend:** Node.js, Express.js, Socket.io
+- **Database:** PostgreSQL (`pg` + `connect-pg-simple` session store)
+- **Auth:** `express-session`, `bcryptjs` (login by username or email)
+- **Frontend:** EJS templates, vanilla JS, inline SVG art and spell animations
 - **Deployment:** Render
 
 ## Features
 
-- User registration/login with hashed passwords and session-based auth
-- Real-time matchmaking queue that pairs two players into a private duel room
-- Server-authoritative turn-based combat engine (mana, HP, shields, card draw, win detection — all validated server-side to prevent cheating)
-- A discard-and-reshuffle deck system so matches can run indefinitely without running out of cards
-- Live-updating Arcane Rating leaderboard, backed by PostgreSQL
-- Persistent match history and win/loss/rating tracking per user
-- Dark arcane visual theme with element-coded card styling (Fire, Water, Earth, Air)
+- **Server-authoritative combat:** All card validation, mana, shields, burn, sudden death, turn timers, Rune Clash toss, and win checks run on the server.
+- **80 elemental cards:** 20 each of Fire, Water, Earth, and Air, with 8 starter cards and 72 cards unlocked in tiers from 100 to 1,200 `best_trophies` (losing never re-locks cards).
+- **Deck builder (`/deck`):** Build and save an 8-card deck (shuffled and doubled to 16 in combat), filter by element, view average mana, and upgrade cards from Level 1 to Level 5.
+- **Card levels & upgrades:** Levels 1–5 add 8% of base value per level for `DAMAGE`, `HEAL`, `SHIELD`, `PIERCE`, `DRAIN`, and `BURN` (`DRAW` and `MANA` cannot be upgraded). Costs to reach Lv 2/3/4/5: 2/4/10/20 copies and 50/150/400/1000 gold.
+- **Trophy-based matchmaking:** Pairs humans within 100 trophies, widening by 100 every 3 seconds, with a Cancel button (`LEAVE_QUEUE`).
+- **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`) with an ordinary gamer username, saved deck, and trophy-scaled card levels. These matches count as real ranked duels (trophies, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`) with no rating or database changes.
+- **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher trophies, then randomly.
+- **30-second turn timer:** Human turns have a 30-second countdown (red in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
+- **Sudden death:** Starting at turn 40, the player starting a turn takes 5 shield-ignoring damage, increasing by 5 every 2 turns.
+- **5 trophy arenas:** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100). Matches use the arena theme of the higher-trophy player.
+- **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
+- **Leaderboard & player profiles:** Top 50 leaderboard (`/leaderboard`) with rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
+- **Battle log & custom VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, `prefers-reduced-motion` support, and a History drawer showing both recent cards and a 50-entry battle log.
+
+## Card Effects
+
+| Effect | Description | Upgradable |
+| --- | --- | --- |
+| `DAMAGE` | Deals damage absorbed by shield before HP. | Yes |
+| `HEAL` | Restores HP up to `maxHp` (100). | Yes |
+| `SHIELD` | Adds shield points that absorb incoming `DAMAGE`, `DRAIN`, and `BURN`. | Yes |
+| `PIERCE` | Deals damage directly to HP, ignoring shields. | Yes |
+| `DRAIN` | Deals damage (blocked by shield), then heals by the HP actually removed. | Yes |
+| `BURN` | Deals damage at the start of the target's next 3 turns (absorbed by shield); re-applying keeps the higher damage and resets to 3 turns. | Yes |
+| `DRAW` | Draws cards up to the hand limit of 5. | No |
+| `MANA` | Gains bonus mana this turn (max 10; limit 1 `MANA` card per turn). | No |
+
+## Game Rules
+
+- Starting HP: 100, starting mana: 1 (grows by +1 per turn up to 10), starting hand: 3 cards (hand limit 5).
+- Decks contain 8 unique unlocked cards, doubled and shuffled to 16 at match start. Empty decks reshuffle the discard pile without doubling.
+- Ranked wins award +30 trophies, 50 gold, 4 card copies (split over 2 random unlocked upgradable cards), and a reward chest if a slot is free. Ranked losses deduct up to 20 trophies (never below 0).
+- Auto-pass advances the turn if a player has no playable card (capped at 2 consecutive skips).
+- Ranked bot matches note: ranked matchmaking may pair you against computer-controlled players that use ordinary gamer usernames. Disconnecting from a ranked match (including against a ranked bot) forfeits after a 5-second grace period.
 
 ## Project Structure
 
-```
-config/ - PostgreSQL connection pool
-middleware/ - Auth-check middleware for protected routes
-routes/ - Express route handlers (auth, lobby, arena, leaderboard)
-sockets/ - Socket.io matchmaking + game engine (server-authoritative)
-views/ - EJS templates (login, register, lobby, arena, leaderboard, splash)
-server.js - App entry point, mounts routes + initializes sockets
-schema.sql - Database schema (not committed here, run manually in Neon)
+```text
+config/         PostgreSQL connection pool (db.js)
+db/             Base schema (schema.sql) and additive migrations (migrations/)
+game/           Pure game rules: cards, engine, bots, toss, deck, progression,
+                arenas, chests, matchmaking, ranking, turnTimer, botSeed
+middleware/     Express auth middleware (authCheck.js)
+public/         CSS (arena, cards, menu) and client JS (card-art, spell-effects,
+                arena-effects, toss, deck, chests)
+routes/         Express routes: auth, lobby, arena, deck, chests, leaderboard, player
+scripts/        Database migration (migrate.js) and ranked bot seeder (seed-bots.js)
+sockets/        Socket.io auth, matchmaking, timers, and duel lifecycle (gameSocket.js)
+test/           Unit tests run with node:test
+views/          EJS templates (splash, login, register, lobby, arena, deck, leaderboard, player)
+server.js       App entry point
 ```
 
 ## Setup
 
-1. Clone the repo and run `npm install`
-2. Create a `.env` file based on `.env.example` with your own `DATABASE_URL`, `SESSION_SECRET`, and `PORT`
-3. Run the database schema (users, spell_cards, match_history tables) against your PostgreSQL instance
-4. Run `npm start` (or `npm run dev` for auto-restart during development)
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and fill in your values (never commit `.env`).
+3. On a new PostgreSQL database, run the base schema:
+   ```bash
+   psql "$DATABASE_URL" -f db/schema.sql
+   ```
+4. Apply additive migrations:
+   ```bash
+   npm run migrate
+   ```
+5. Optionally seed 40 ranked bot players (preview first without `--apply`):
+   ```bash
+   npm run seed:bots
+   npm run seed:bots -- --apply
+   ```
+6. Start the server:
+   ```bash
+   npm start
+   ```
+7. Run the test suite:
+   ```bash
+   npm test
+   ```
 
-## Bugs Encountered During Development (and How They Were Fixed)
+## Render Deployment
 
-Building this surfaced several real bugs worth documenting, since they're common pitfalls in real-time multiplayer apps:
+Set these environment variables in your Render Web Service:
 
-**1. Socket room membership lost on page navigation**
-When a player moved from the Lobby page to the Arena page, the browser created a brand new Socket.io connection, which was never added to the private game room created during matchmaking. This meant the new socket never received game state broadcasts. Fixed by adding a `REJOIN_ROOM` event: when the Arena page loads, it sends its userId and roomId to the server, which re-joins that socket to the correct room and immediately sends back the current game state.
-
-**2. False "opponent disconnected" on every match**
-Because of the socket-per-page-navigation behavior above, the *old* Lobby socket would fire a `disconnect` event right after matchmaking (since the player was just switching pages, not actually leaving). The server was treating any disconnect from a matched player's userId as a real disconnect, instantly ending every match. Fixed by tracking the *current active socketId* per player inside the duel state, only treating a disconnect as real if it came from that exact socket, and adding a 5-second grace period with `REJOIN_ROOM` cancelling the pending disconnect if the player reconnects in time.
-
-**3. Empty hands despite available mana**
-Each player's deck only contained 8 unique cards, with 3 dealt to the starting hand and no way to replenish beyond the remaining 5. In longer matches, hands would go empty even with mana to spare. Fixed by doubling the deck to 16 cards at the start of a match.
-
-**4. Cards vanishing entirely over long matches**
-Even after fix #3, very long matches still saw hands empty out and never recover, despite deck-refill logic being in place. Diagnostic logging (tracking hand + deck + discard pile count, which should always sum to 16) revealed the discard pile was permanently stuck at 0 — the line that pushes a played card into the discard pile had been shown in a code review but never actually written to the real file on disk. Verified directly via `Get-Content | Select-String` and re-added the missing line, permanently fixing the deck depletion bug.
-
-**5. Discard pile reshuffle silently doubling deck size**
-While fixing the discard pile, the reshuffle function reused the same `shuffleDeck()` helper used for building the initial 16-card deck — which doubles whatever it's given. Reshuffling an already-played discard pile through it caused the deck silently grow larger every time it emptied and reshuffled. Fixed by creating a separate `shuffleArray()` helper that shuffles without doubling, used specifically for discard pile reshuffles.
-
-**6. Players stuck with unplayable hands**
-If a player had cards in hand but couldn't afford any of them with current mana, they had no choice but to manually click End Turn every time. Fixed by adding an automatic turn-pass check after every card play and turn end: if the active player has zero affordable cards, their turn passes automatically (capped at 2 auto-skips to prevent any theoretical infinite loop).
-
-**7. Server file/folder sync issues during development**
-Several times during development, AI-assisted file generation wrote files into an internal tool cache folder instead of the actual project directory, or showed code in chat that didn't match what was actually saved to disk. This was caught by periodically running direct filesystem verification commands (`Get-Content`, `Select-String`, directory listings) instead of trusting summaries alone — a useful lesson in always verifying against the real file state during AI-assisted development.
-
-**8. EADDRINUSE port conflicts**
-Multiple background server processes from earlier test runs were left running while new ones were started, causing "port already in use" errors. Resolved by identifying and killing stale processes via `netstat` and `taskkill` before each fresh start during development.
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string (SSL enabled) |
+| `SESSION_SECRET` | Strong random secret (required in production) |
+| `NODE_ENV` | `production` (enables `trust proxy` and `secure` session cookies) |
+| `PORT` | Assigned automatically by Render (defaults to `3000` locally) |
 
 ## Author
 
 Built by **Yashswani Soni**
-
-## How to Play
-
-1. **Register / Login** – Create an account or log in using the forms on the `/register` and `/login` pages.
-2. **Enter Lobby** – After authentication you are taken to the lobby where you can see your Arcane Rating, wins, losses and a *Play* button.
-3. **Matchmaking** – Click **Play** to join the matchmaking queue. When another player is waiting, the server creates a private duel room and redirects both players to the arena.
-4. **Arena Gameplay** – Each turn you have a hand of up to 5 cards. You gain 1 mana (up to a max of 10) each turn, then draw a card. Play any card whose `manaCost` ≤ your current mana. Cards can:
-   - Deal damage to the opponent (`DAMAGE`)
-   - Heal yourself (`HEAL`)
-   - Grant a shield (`SHIELD`)
-5. **Turn End** – After playing a card you may end your turn manually or the engine will auto‑pass if you have no affordable cards. The opponent then receives a turn.
-6. **Victory** – The duel ends when a player’s HP drops to 0. The winner gains +25 Arcane Rating, the loser loses no rating, and both win/loss counters are updated in the database.
-7. **Leaderboard** – Return to the lobby to see the updated ranking of the top 50 players.
-
-## Folder Structure Rules
-
-- **config/** – Holds the PostgreSQL connection pool (`db.js`). Do not place view templates here.
-- **middleware/** – Contains middleware such as `authCheck.js`. All middleware must export a function `(req, res, next)`.
-- **routes/** – Express routers for each feature (`authRoutes.js`, `lobbyRoutes.js`, `arenaRoutes.js`, `leaderboardRoutes.js`). Each router should be mounted in `server.js` with a base path matching its name (e.g., `/leaderboard`).
-- **sockets/** – All Socket.io logic lives here (`gameSocket.js`). The file must export `initGameSockets` and any helper functions used by the server.
-- **views/** – EJS templates. Every template must use the shared dark theme and include the Tailwind CDN. Templates should not contain inline JavaScript that manipulates the DOM; all real‑time updates are pushed via Socket.io.
-- **server.js** – Entry point. Responsible for initializing Express, sessions, mounting routes, and initializing the game sockets.
-- **schema.sql** – Database schema. Run this once against your Neon PostgreSQL instance before starting the app.
-- **README.md** – Documentation (this file). Keep it up‑to‑date with any new routes or features.
-
-## Contributing
-
-- Fork the repository and create a feature branch.
-- Follow the folder‑structure rules above.
-- Run `npm test` (if tests are added) before committing.
-- Submit a pull request with a clear description of the change.
 
 ## License
 

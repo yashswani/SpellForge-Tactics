@@ -1,5 +1,6 @@
 (function () {
   const MAX_RECENT = 6;
+  const MAX_LOG = 50;
   const ELEMENT_COLORS = (window.SpellForgeCardArt && window.SpellForgeCardArt.ELEMENT_COLORS) || {
     FIRE: '#ff5722',
     WATER: '#00d2ff',
@@ -142,7 +143,38 @@
   function createController(refs) {
     const queue = [];
     const recent = [];
+    const logEntries = [];
     let processing = false;
+
+    function renderLog() {
+      const list = refs.battleLog;
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (logEntries.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'sf-history-empty';
+        empty.textContent = 'Battle events will appear here.';
+        list.appendChild(empty);
+        return;
+      }
+
+      for (const entry of logEntries) {
+        const row = document.createElement('div');
+        row.className = `sf-log-entry is-${entry.kind}`;
+        row.textContent = entry.text;
+        list.appendChild(row);
+      }
+    }
+
+    function addLogEntry(text, kind = 'info') {
+      if (!text) return;
+      logEntries.unshift({ text: String(text), kind });
+      if (logEntries.length > MAX_LOG) {
+        logEntries.length = MAX_LOG;
+      }
+      renderLog();
+    }
 
     function getCenter(el) {
       const rect = el.getBoundingClientRect();
@@ -475,6 +507,7 @@
     }
 
     renderRecent();
+    renderLog();
 
     return {
       buildCardElement,
@@ -482,6 +515,7 @@
       enqueueBurnTick,
       playBurnTick: runBurnTick,
       enqueueAfterAnimations,
+      addLogEntry,
       showPreview,
       clearPreview
     };

@@ -215,7 +215,7 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 4px 12px;
+  padding: 4px 12px 6px;
   margin: 5px auto 2px;
   max-width: min(94%, 460px);
   border-radius: 11px;
@@ -223,7 +223,68 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(4px);
   pointer-events: none;
+  overflow: hidden;
 }
+
+.sf-turn-timer-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+
+.sf-turn-timer-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #a855f7 0%, #38bdf8 100%);
+  transition: width 0.1s linear, background 0.2s ease;
+}
+
+.sf-turn-timer-fill.is-warning {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+}
+
+.sf-battle-log-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #d8b4fe;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.sf-battle-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sf-log-entry {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #e2e8f0;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: rgba(11, 14, 24, 0.72);
+  border-left: 3px solid #64748b;
+  overflow-wrap: break-word;
+}
+
+.sf-log-entry.is-turn { border-left-color: #a855f7; color: #f3e8ff; }
+.sf-log-entry.is-damage { border-left-color: #fb7185; }
+.sf-log-entry.is-heal { border-left-color: #4ade80; }
+.sf-log-entry.is-shield { border-left-color: #38bdf8; }
+.sf-log-entry.is-burn { border-left-color: #ff5722; color: #fed7aa; }
+.sf-log-entry.is-sudden { border-left-color: #facc15; color: #fef08a; }
+.sf-log-entry.is-timeout { border-left-color: #ef4444; color: #fecaca; }
 
 .sf-turn-text {
   font-size: 0.86rem;
@@ -1100,6 +1161,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sf-hp-fill,
   .sf-crystal,
+  .sf-turn-timer-fill,
   .sf-reveal-overlay.is-fading,
   .sf-mage-slot.is-casting-right,
   .sf-mage-slot.is-casting-left,
