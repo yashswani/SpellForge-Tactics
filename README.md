@@ -18,6 +18,7 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 - **Card levels & upgrades:** Levels 1–5 add 8% of base value per level for `DAMAGE`, `HEAL`, `SHIELD`, `PIERCE`, `DRAIN`, and `BURN` (`DRAW` and `MANA` cannot be upgraded). Costs to reach Lv 2/3/4/5: 2/4/10/20 copies and 50/150/400/1000 gold.
 - **Sigil-based matchmaking:** Pairs humans within 100 sigils, widening by 100 every 3 seconds, with a Cancel button (`LEAVE_QUEUE`).
 - **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`) with an ordinary gamer username, saved deck, and sigil-scaled card levels. These matches count as real ranked duels (sigils, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`) with no rating or database changes.
+- **Training Arena (guided tutorial):** 3 scripted lessons against `Training Dummy` (Mana & Casting; Shields & Healing; Burn, Pierce & Draw) with no Rune Clash, no turn timer, a non-blocking coach panel, and an always-visible Skip button. Completing all 3 lessons awards 100 gold exactly once (tracked via `users.training_step`); skipping or replaying awards nothing.
 - **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher sigils, then randomly.
 - **30-second turn timer:** Human turns have a 30-second countdown (red in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
 - **Sudden death:** Starting at turn 40, the player starting a turn takes 5 shield-ignoring damage, increasing by 5 every 2 turns.
@@ -120,6 +121,7 @@ Run `npm run migrate` after applying `db/schema.sql` on a fresh database. All mi
 - `006_avatar.sql` — adds nullable `users.avatar` JSONB for customized mage looks.
 - `007_items.sql` — creates `user_items` for permanently unlocked chest avatar items.
 - `008_shop.sql` — creates `shop_offers` for per-user daily UTC shop offers.
+- `009_training.sql` — adds `users.training_step` (`0..3`) and sets existing accounts to `3` only on first run.
 
 ## Render Deployment
 

@@ -2,6 +2,13 @@ const pool = require('../config/db');
 const { DEFAULT_DECK, getOwnedCards } = require('../game/cards');
 const { resolveDeck, pickBotDeck, getAverageLevel } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
+const {
+  DUMMY_USER_ID,
+  clampLesson,
+  createTrainingDuel,
+  chooseTrainingDummyCard,
+  computeTrainingCompletion
+} = require('../game/training');
 const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
 const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
 const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
@@ -81,7 +88,7 @@ function clearTurnTimer(roomId) {
 }
 
 function getTurnTimerView(roomId, duel) {
-  if (!duel || duel.phase !== 'play') return null;
+  if (!duel || duel.phase !== 'play' || duel.isTraining) return null;
   if (isBotPlayer(roomId, duel.turnOwner)) return null;
   const entry = turnTimers.get(roomId);
   if (!entry || entry.turnNumber !== duel.turnNumber || entry.turnOwner !== duel.turnOwner) {
@@ -270,16 +277,26 @@ function startToss(io, roomId, duel) {
   tossTimers.set(roomId, timer);
 }
 
+function getTrainingView(duel) {
+  if (!duel || !duel.isTraining) return null;
+  return {
+    lesson: duel.trainingLesson,
+    isReplay: Boolean(duel.trainingIsReplay)
+  };
+}
+
 function emitState(io, duel, eventName) {
   const arena = duel.arena || getArenaForTrophies(0);
   const turnTimer = getTurnTimerView(duel.roomId, duel);
+  const training = getTrainingView(duel);
   for (const id of duel.playerIds) {
     const player = duel.players[id];
     if (player && player.socketId) {
       io.to(player.socketId).emit(eventName, {
         ...getPlayerView(duel, id),
         arena,
-        turnTimer
+        turnTimer,
+        training
       });
     }
   }
@@ -287,7 +304,7 @@ function emitState(io, duel, eventName) {
 
 function scheduleTurnTimer(io, roomId, duel) {
   clearTurnTimer(roomId);
-  if (!duel || activeDuels[roomId] !== duel || duel.phase !== 'play') return;
+  if (!duel || activeDuels[roomId] !== duel || duel.phase !== 'play' || duel.isTraining) return;
   if (isBotPlayer(roomId, duel.turnOwner)) return;
 
   const expectedTurnNumber = duel.turnNumber;
@@ -333,8 +350,78 @@ function scheduleTurnTimer(io, roomId, duel) {
   });
 }
 
+async function finishTrainingDuel(duel, winnerId) {
+  const humanId = duel.playerIds.find((id) => id !== DUMMY_USER_ID);
+  const lesson = duel.trainingLesson;
+  const isReplay = Boolean(duel.trainingIsReplay);
+
+  if (winnerId !== humanId || isReplay) {
+    return {
+      trainingLesson: lesson,
+      nextStep: null,
+      goldAwarded: 0,
+      isReplay
+    };
+  }
+
+  let client;
+  let inTransaction = false;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    inTransaction = true;
+
+    const userRes = await client.query(
+      'SELECT training_step FROM users WHERE id = $1 FOR UPDATE',
+      [humanId]
+    );
+    if (userRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return { trainingLesson: lesson, nextStep: null, goldAwarded: 0, isReplay: false };
+    }
+
+    const currentStep = Number(userRes.rows[0].training_step) || 0;
+    const { nextStep, goldAwarded } = computeTrainingCompletion(currentStep, lesson);
+
+    if (nextStep !== currentStep || goldAwarded > 0) {
+      await client.query(
+        'UPDATE users SET training_step = $2, gold = gold + $3 WHERE id = $1',
+        [humanId, nextStep, goldAwarded]
+      );
+    }
+
+    await client.query('COMMIT');
+    inTransaction = false;
+    return {
+      trainingLesson: lesson,
+      nextStep,
+      goldAwarded,
+      isReplay: false
+    };
+  } catch (err) {
+    if (inTransaction && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error('Error rolling back training reward transaction:', rollbackErr);
+      }
+    }
+    console.error('Error updating training progress:', err);
+    return { trainingLesson: lesson, nextStep: null, goldAwarded: 0, isReplay: false };
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+}
+
 async function finishDuel(roomId, duel, winnerId, loserId) {
   cleanupDuel(roomId, duel);
+
+  if (duel.isTraining) {
+    return finishTrainingDuel(duel, winnerId);
+  }
 
   if (duel.isPractice) {
     return null;
@@ -452,7 +539,7 @@ function scheduleBotTurn(io, roomId, duel) {
   if (!isBotPlayer(roomId, duel.turnOwner)) return;
 
   const botId = duel.turnOwner;
-  const delayMs = getBotTurnDelayMs(!duel.isPractice);
+  const delayMs = duel.isTraining ? 800 : getBotTurnDelayMs(!duel.isPractice);
 
   const timer = setTimeout(async () => {
     if (botTimers.get(roomId) === timer) {
@@ -461,7 +548,9 @@ function scheduleBotTurn(io, roomId, duel) {
     if (activeDuels[roomId] !== duel) return;
     if (duel.turnOwner !== botId) return;
 
-    const cardIndex = chooseCard(duel, botId);
+    const cardIndex = duel.isTraining
+      ? chooseTrainingDummyCard(duel, botId)
+      : chooseCard(duel, botId);
     let winnerId = null;
     let playedCard = null;
 
@@ -509,6 +598,8 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
       loserId: loser.userId,
       loserName: loser.username,
       isPractice: Boolean(duel.isPractice),
+      isTraining: Boolean(duel.isTraining),
+      trainingLesson: duel.trainingLesson || null,
       rewards
     });
     return;
@@ -752,7 +843,7 @@ function initGameSockets(io) {
       try {
         for (const existingRoomId in activeDuels) {
           const existingDuel = activeDuels[existingRoomId];
-          if (existingDuel.isPractice && existingDuel.playerIds.includes(userId)) {
+          if ((existingDuel.isPractice || existingDuel.isTraining) && existingDuel.playerIds.includes(userId)) {
             cleanupDuel(existingRoomId, existingDuel);
           }
         }
@@ -802,6 +893,98 @@ function initGameSockets(io) {
       }
     });
 
+    socket.on('JOIN_TRAINING', async (payload) => {
+      if (!allowEvent()) return;
+      const userId = socket.userId;
+      const username = socket.username;
+
+      if (pendingUsers.has(userId)) {
+        return;
+      }
+
+      queueCancelled = true;
+      queue = queue.filter(p => p.userId !== userId);
+      stopMatchmakingLoopIfEmpty();
+      pendingUsers.add(userId);
+
+      try {
+        for (const existingRoomId in activeDuels) {
+          const existingDuel = activeDuels[existingRoomId];
+          if ((existingDuel.isPractice || existingDuel.isTraining) && existingDuel.playerIds.includes(userId)) {
+            cleanupDuel(existingRoomId, existingDuel);
+          }
+        }
+
+        const userRes = await pool.query(
+          'SELECT training_step, avatar FROM users WHERE id = $1',
+          [userId]
+        );
+        const currentSocket = io.sockets.sockets.get(socket.id);
+        if (!currentSocket || userRes.rowCount === 0) {
+          return;
+        }
+
+        const row = userRes.rows[0];
+        const trainingStep = Math.max(0, Math.min(3, Number(row.training_step) || 0));
+        const isReplay = trainingStep >= 3;
+        const lesson = isReplay ? clampLesson(payload && payload.lesson) : trainingStep + 1;
+        const roomId = `training_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+        const duelState = createTrainingDuel(
+          roomId,
+          {
+            userId,
+            username,
+            socketId: currentSocket.id,
+            avatar: resolveAvatar(row.avatar)
+          },
+          lesson
+        );
+        duelState.trainingIsReplay = isReplay;
+        duelState.arena = getArenaForTrophies(0);
+
+        activeDuels[roomId] = duelState;
+        botPlayersByRoom.set(roomId, new Set([DUMMY_USER_ID]));
+        currentSocket.join(roomId);
+        emitState(io, duelState, 'DUEL_STARTED');
+      } catch (err) {
+        console.error('Error starting training duel:', err);
+      } finally {
+        pendingUsers.delete(userId);
+      }
+    });
+
+    socket.on('SKIP_TRAINING', async (payload) => {
+      if (!allowEvent()) return;
+      const userId = socket.userId;
+      const roomId = payload && payload.roomId;
+
+      if (roomId && activeDuels[roomId]) {
+        const duel = activeDuels[roomId];
+        if (duel.isTraining && duel.playerIds.includes(userId)) {
+          cleanupDuel(roomId, duel);
+        }
+      } else {
+        for (const existingRoomId in activeDuels) {
+          const existingDuel = activeDuels[existingRoomId];
+          if (existingDuel.isTraining && existingDuel.playerIds.includes(userId)) {
+            cleanupDuel(existingRoomId, existingDuel);
+          }
+        }
+      }
+
+      try {
+        await pool.query(
+          'UPDATE users SET training_step = 3 WHERE id = $1 AND training_step < 3',
+          [userId]
+        );
+      } catch (err) {
+        console.error('Error skipping training:', err);
+      }
+
+      socket.emit('TRAINING_SKIPPED', { trainingStep: 3, goldAwarded: 0 });
+    });
+
     socket.on('TOSS_PICK', (payload) => {
       if (!allowEvent()) return;
       if (!payload || typeof payload !== 'object') return;
@@ -843,7 +1026,8 @@ function initGameSockets(io) {
       socket.emit('STATE_UPDATED', {
         ...getPlayerView(duel, socket.userId),
         arena: duel.arena || getArenaForTrophies(0),
-        turnTimer: getTurnTimerView(roomId, duel)
+        turnTimer: getTurnTimerView(roomId, duel),
+        training: getTrainingView(duel)
       });
     });
 
@@ -900,6 +1084,11 @@ function initGameSockets(io) {
               disconnectTimers.delete(timerKey);
             }
             if (activeDuels[roomId] !== duel) return;
+
+            if (duel.isTraining) {
+              cleanupDuel(roomId, duel);
+              return;
+            }
 
             const opponentId = duel.playerIds.find(id => id !== disconnectedUserId);
             const opponent = duel.players[opponentId];

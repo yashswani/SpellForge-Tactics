@@ -80,12 +80,24 @@
       <div class="sf-lobby-right">
         <div class="sf-lobby-actions">
           <div id="idleActions" class="sf-action-panel">
+            <% if (trainingStep < 3) { %>
+              <button id="trainingBtn" type="button" class="sf-btn sf-btn-training">
+                Training Arena (<%= trainingStep + 1 %>/3)
+              </button>
+            <% } %>
             <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
               Battle
             </button>
-            <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
-              Practice vs Bot
-            </button>
+            <div class="sf-secondary-actions">
+              <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
+                Practice vs Bot
+              </button>
+              <% if (trainingStep >= 3) { %>
+                <button id="replayTrainingBtn" type="button" class="sf-replay-training-link">
+                  Replay Training
+                </button>
+              <% } %>
+            </div>
           </div>
 
           <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
@@ -170,6 +182,8 @@
     const findMatchBtn = document.getElementById('findMatchBtn');
     const cancelQueueBtn = document.getElementById('cancelQueueBtn');
     const practiceBtn = document.getElementById('practiceBtn');
+    const trainingBtn = document.getElementById('trainingBtn');
+    const replayTrainingBtn = document.getElementById('replayTrainingBtn');
 
     let searchTimer = null;
     let searchStartedAt = 0;
@@ -195,6 +209,8 @@
     function disableMatchButtons() {
       findMatchBtn.disabled = true;
       practiceBtn.disabled = true;
+      if (trainingBtn) trainingBtn.disabled = true;
+      if (replayTrainingBtn) replayTrainingBtn.disabled = true;
     }
 
     function showSearchingState() {
@@ -208,10 +224,28 @@
       stopSearchTimer();
       findMatchBtn.disabled = false;
       practiceBtn.disabled = false;
+      if (trainingBtn) trainingBtn.disabled = false;
+      if (replayTrainingBtn) replayTrainingBtn.disabled = false;
       findMatchBtn.textContent = 'Battle';
       practiceBtn.textContent = 'Practice vs Bot';
       searchingPanel.hidden = true;
       idleActions.hidden = false;
+    }
+
+    if (trainingBtn) {
+      trainingBtn.addEventListener('click', () => {
+        disableMatchButtons();
+        trainingBtn.textContent = 'Starting training...';
+        socket.emit('JOIN_TRAINING');
+      });
+    }
+
+    if (replayTrainingBtn) {
+      replayTrainingBtn.addEventListener('click', () => {
+        disableMatchButtons();
+        replayTrainingBtn.textContent = 'Starting...';
+        socket.emit('JOIN_TRAINING', { lesson: 1 });
+      });
     }
 
     findMatchBtn.addEventListener('click', () => {

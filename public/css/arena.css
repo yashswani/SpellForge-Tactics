@@ -1212,7 +1212,112 @@ body {
   }
 }
 
+/* ---------- Guided Training Coach ---------- */
+.sf-training-coach {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(calc(100% - 16px), 460px);
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #fde047;
+  background: rgba(15, 23, 42, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(253, 224, 71, 0.25);
+  pointer-events: auto;
+}
+
+.sf-training-coach.hidden {
+  display: none;
+}
+
+.sf-coach-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sf-coach-title {
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fde047;
+}
+
+.sf-coach-text {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.sf-coach-skip {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sf-coach-skip:hover:not(:disabled) {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.sf-coach-highlight {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.78) !important;
+  animation: sf-coach-pulse 1.25s ease-in-out infinite;
+}
+
+@keyframes sf-coach-pulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(253, 224, 71, 0.55); }
+  50% { box-shadow: 0 0 22px rgba(253, 224, 71, 0.95); }
+}
+
+.sf-overlay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sf-overlay-btn--primary {
+  background: linear-gradient(180deg, #b86eff 0%, #9333ea 60%, #7e22ce 100%);
+  border: 1.5px solid #e9d5ff;
+  color: #ffffff;
+}
+
+.sf-overlay-btn--ghost {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  color: #f1f5f9;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sf-coach-highlight {
+    animation: none !important;
+  }
   .sf-hp-fill,
   .sf-crystal,
   .sf-turn-timer-fill,

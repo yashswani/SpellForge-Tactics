@@ -20,7 +20,11 @@
       <h2 id="overlayTitle" class="text-3xl font-bold mb-4 text-white">Duel Ended</h2>
       <p id="overlayMessage" class="text-xl font-semibold mb-6 text-gray-200"></p>
       <p id="overlayNote" class="hidden text-sm text-gray-300 mb-4"></p>
-      <p class="text-sm text-gray-400">Redirecting to Lobby...</p>
+      <div id="overlayActions" class="hidden flex flex-col gap-2 mb-3">
+        <button id="overlayNextLessonBtn" type="button" class="hidden sf-overlay-btn sf-overlay-btn--primary">Next Lesson</button>
+        <a id="overlayLobbyBtn" href="/lobby" class="sf-overlay-btn sf-overlay-btn--ghost">Back to Lobby</a>
+      </div>
+      <p id="overlayRedirectText" class="text-sm text-gray-400">Redirecting to Lobby...</p>
     </div>
   </div>
 
@@ -134,6 +138,15 @@
         <div class="sf-turn-timer-track" aria-hidden="true">
           <div id="turnTimerFill" class="sf-turn-timer-fill"></div>
         </div>
+      </div>
+
+      <!-- Guided Training Coach Panel -->
+      <div id="trainingCoach" class="sf-training-coach hidden" role="status" aria-live="polite">
+        <div class="sf-coach-body">
+          <div id="coachTitle" class="sf-coach-title"></div>
+          <div id="coachText" class="sf-coach-text"></div>
+        </div>
+        <button id="skipTrainingBtn" type="button" class="sf-coach-skip">Skip</button>
       </div>
 
       <!-- Battlefield Stage: Mages + Reserved Card Zone -->
@@ -267,6 +280,7 @@
   <script src="/js/scrollbar.js"></script>
   <script src="/js/avatar.js"></script>
   <script src="/js/toss.js"></script>
+  <script src="/js/tutorial.js"></script>
   <script>
     const socket = io();
     const roomId = sessionStorage.getItem('currentRoomId');
@@ -282,6 +296,8 @@
     let turnTimerHandle = null;
     let turnTimerDeadline = 0;
     let turnTimerDuration = 30000;
+    let lastPlayerAvatarKey = '';
+    let lastOpponentAvatarKey = '';
 
     const turnTimerFill = document.getElementById('turnTimerFill');
 
@@ -335,6 +351,29 @@
       document.getElementById('tossOverlay'),
       (rune) => socket.emit('TOSS_PICK', { roomId, rune })
     );
+
+    const tutorial = window.SpellForgeTutorial.createTutorialController({
+      coachEl: document.getElementById('trainingCoach'),
+      titleEl: document.getElementById('coachTitle'),
+      textEl: document.getElementById('coachText'),
+      skipBtn: document.getElementById('skipTrainingBtn'),
+      onSkip: () => socket.emit('SKIP_TRAINING', { roomId })
+    });
+
+    socket.on('TRAINING_SKIPPED', () => {
+      tutorial.hide();
+      window.location.href = '/lobby';
+    });
+
+    const overlayNextLessonBtn = document.getElementById('overlayNextLessonBtn');
+    let pendingNextTrainingLesson = null;
+    if (overlayNextLessonBtn) {
+      overlayNextLessonBtn.addEventListener('click', () => {
+        overlayNextLessonBtn.disabled = true;
+        overlayNextLessonBtn.textContent = 'Starting...';
+        socket.emit('JOIN_TRAINING', pendingNextTrainingLesson ? { lesson: pendingNextTrainingLesson } : undefined);
+      });
+    }
 
     function setHistoryOpen(open) {
       historyDrawer.classList.toggle('hidden', !open);
@@ -429,7 +468,7 @@
       if (awaitingServerState || duelEnded) return;
       if (currentDuelState && currentDuelState.turnOwner === currentUserId) {
         lockHandClicks();
-        socket.emit('PLAY_CARD', { roomId, cardIndex: index });
+        socket.emit('PLAY_CARD', { roomId: currentDuelState.roomId || roomId, cardIndex: index });
       }
     }
 
@@ -459,9 +498,6 @@
       const horizon = document.getElementById('bf_horizon');
       if (horizon && t.line) horizon.setAttribute('stroke', t.line);
     }
-
-    let lastPlayerAvatarKey = '';
-    let lastOpponentAvatarKey = '';
 
     function updateMageAvatar(hostId, avatar, facing, isMine) {
       if (!avatar || !window.SpellForgeAvatar) return;
@@ -659,11 +695,16 @@
           ? "sf-battle-status font-semibold text-amber-300"
           : "sf-battle-status";
       }
+
+      tutorial.sync(duelState, currentUserId);
     }
 
     socket.on('CARD_PLAYED', (data) => {
       if (!data || !data.card) return;
       const isMine = data.playerId === currentUserId;
+      if (isMine && currentDuelState && currentDuelState.training) {
+        tutorial.onPlayerCardPlayed(data.card);
+      }
       if (String(data.card.effectType || '').toUpperCase() === 'BURN') {
         const targetId = currentDuelState && currentDuelState.playerIds
           ? currentDuelState.playerIds.find((id) => id !== data.playerId)
@@ -728,7 +769,13 @@
     });
 
     socket.on('DUEL_STARTED', (duelState) => {
+      duelEnded = false;
       awaitingServerState = false;
+      const overlay = document.getElementById('gameOverlay');
+      if (overlay) overlay.classList.add('hidden');
+      if (duelState && duelState.roomId) {
+        sessionStorage.setItem('currentRoomId', duelState.roomId);
+      }
       renderState(duelState);
       applyTurnTimer(duelState && duelState.turnTimer);
       if (duelState && duelState.phase === 'toss') {
@@ -831,6 +878,7 @@
     socket.on('DUEL_ENDED', (data) => {
       duelEnded = true;
       applyTurnTimer(null);
+      tutorial.hide();
       lockHandClicks();
 
       effects.enqueueAfterAnimations(() => {
@@ -838,6 +886,51 @@
         const overlay = document.getElementById('gameOverlay');
         const overlayMsg = document.getElementById('overlayMessage');
         const overlayNote = document.getElementById('overlayNote');
+        const overlayActions = document.getElementById('overlayActions');
+        const overlayRedirectText = document.getElementById('overlayRedirectText');
+
+        if (data.isTraining) {
+          const lessonNum = Number(data.trainingLesson) || 1;
+          const tr = data.rewards || {};
+          const isReplay = Boolean(tr.isReplay);
+          overlayMsg.textContent = isWinner
+            ? (lessonNum === 3 ? 'Training Complete!' : `Lesson ${lessonNum} Complete!`)
+            : 'Try Again!';
+          overlayMsg.className = isWinner ? 'text-3xl font-bold text-green-400 mb-4' : 'text-3xl font-bold text-amber-300 mb-4';
+
+          const notes = [];
+          if (isReplay) {
+            notes.push('Replay match: no gold reward');
+          } else if (isWinner && tr.goldAwarded > 0) {
+            notes.push(`Gold: +${tr.goldAwarded}`);
+          } else {
+            notes.push('No Sigils, chests, or match history changes');
+          }
+          overlayNote.textContent = notes.join(' | ');
+          overlayNote.classList.remove('hidden');
+
+          if (overlayActions) overlayActions.classList.remove('hidden');
+          if (overlayRedirectText) overlayRedirectText.classList.add('hidden');
+
+          if (overlayNextLessonBtn) {
+            if (isWinner && lessonNum < 3) {
+              pendingNextTrainingLesson = isReplay ? lessonNum + 1 : null;
+              overlayNextLessonBtn.textContent = `Start Lesson ${lessonNum + 1}`;
+              overlayNextLessonBtn.disabled = false;
+              overlayNextLessonBtn.classList.remove('hidden');
+            } else {
+              pendingNextTrainingLesson = null;
+              overlayNextLessonBtn.classList.add('hidden');
+            }
+          }
+
+          overlay.classList.remove('hidden');
+          return;
+        }
+
+        if (overlayActions) overlayActions.classList.add('hidden');
+        if (overlayRedirectText) overlayRedirectText.classList.remove('hidden');
+
         overlayMsg.textContent = isWinner ? "VICTORY! You defeated your opponent!" : "DEFEAT! You were vanquished!";
         overlayMsg.className = isWinner ? "text-3xl font-bold text-green-400 mb-4" : "text-3xl font-bold text-red-500 mb-4";
 
@@ -922,7 +1015,7 @@
       if (duelEnded || awaitingServerState) return;
       if (currentDuelState && currentDuelState.turnOwner === currentUserId) {
         lockHandClicks();
-        socket.emit('END_TURN', { roomId });
+        socket.emit('END_TURN', { roomId: currentDuelState.roomId || roomId });
       }
     });
   </script>

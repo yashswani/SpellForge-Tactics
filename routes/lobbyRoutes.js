@@ -10,7 +10,7 @@ router.get('/', authCheck, async (req, res) => {
   try {
     const { userId } = req.session;
     const result = await pool.query(
-      'SELECT username, trophies, wins, losses, gold, avatar FROM users WHERE id = $1',
+      'SELECT username, trophies, wins, losses, gold, avatar, training_step FROM users WHERE id = $1',
       [userId]
     );
     if (result.rowCount === 0) {
@@ -45,6 +45,7 @@ router.get('/', authCheck, async (req, res) => {
       gold: Number(user.gold) || 0,
       arenaProgress,
       avatar: resolveAvatar(user.avatar),
+      trainingStep: Math.max(0, Math.min(3, Number(user.training_step) || 0)),
       chests,
       serverNow: Date.now()
     });
