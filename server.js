@@ -2,17 +2,29 @@ require('dotenv').config();
 
 const express = require('express');
 const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
 const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
 
+const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const lobbyRoutes = require('./routes/lobbyRoutes');
 const arenaRoutes = require('./routes/arenaRoutes');
 const leaderboardRoutes = require('./routes/leaderboardRoutes');
 const { initGameSockets } = require('./sockets/gameSocket');
 
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (isProduction && !process.env.SESSION_SECRET) {
+  console.error('SESSION_SECRET must be set in production.');
+  process.exit(1);
+}
+
 const app = express();
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -28,9 +40,21 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Session middleware
 const sessionMiddleware = session({
+  store: new PgSession({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: false,
+  }),
   secret: process.env.SESSION_SECRET || 'default_secret',
   resave: false,
   saveUninitialized: false,
+  rolling: true,
+  cookie: {
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProduction,
+  },
 });
 app.use(sessionMiddleware);
 io.engine.use(sessionMiddleware);

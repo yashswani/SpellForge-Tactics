@@ -22,9 +22,21 @@ router.post('/register', async (req, res) => {
       [username, hashed]
     );
     const userId = result.rows[0].id;
-    req.session.userId = userId;
-    req.session.username = username;
-    res.redirect('/lobby');
+    req.session.regenerate(regenErr => {
+      if (regenErr) {
+        console.error('Register session regenerate error:', regenErr);
+        return res.render('register', { error: 'Registration failed.' });
+      }
+      req.session.userId = userId;
+      req.session.username = username;
+      req.session.save(saveErr => {
+        if (saveErr) {
+          console.error('Register session save error:', saveErr);
+          return res.render('register', { error: 'Registration failed.' });
+        }
+        res.redirect('/lobby');
+      });
+    });
   } catch (err) {
     console.error('Register error:', err);
     const message = err.code === '23505' ? 'Username already taken.' : 'Registration failed.';
@@ -53,9 +65,21 @@ router.post('/login', async (req, res) => {
     if (!match) {
       return res.render('login', { error: 'Invalid credentials.' });
     }
-    req.session.userId = user.id;
-    req.session.username = username;
-    res.redirect('/lobby');
+    req.session.regenerate(regenErr => {
+      if (regenErr) {
+        console.error('Login session regenerate error:', regenErr);
+        return res.render('login', { error: 'Login failed.' });
+      }
+      req.session.userId = user.id;
+      req.session.username = username;
+      req.session.save(saveErr => {
+        if (saveErr) {
+          console.error('Login session save error:', saveErr);
+          return res.render('login', { error: 'Login failed.' });
+        }
+        res.redirect('/lobby');
+      });
+    });
   } catch (err) {
     console.error('Login error:', err);
     res.render('login', { error: 'Login failed.' });
@@ -66,6 +90,11 @@ router.post('/login', async (req, res) => {
 router.get('/logout', (req, res) => {
   req.session.destroy(err => {
     if (err) console.error('Logout destroy error:', err);
+    res.clearCookie('connect.sid', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
     res.redirect('/login');
   });
 });
