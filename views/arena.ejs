@@ -695,6 +695,10 @@
           if (isWinner && data.rewards.winnerGold) {
             notes.push(`Gold: +${data.rewards.winnerGold}`);
           }
+          if (isWinner && Array.isArray(data.rewards.cardCopies) && data.rewards.cardCopies.length > 0) {
+            const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
+            notes.push(`Copies: ${copiesText}`);
+          }
         }
 
         if (notes.length > 0) {
@@ -729,6 +733,10 @@
           notes.push(`Trophies: ${formattedTrophies}`);
           if (data.rewards.winnerGold) {
             notes.push(`Gold: +${data.rewards.winnerGold}`);
+          }
+          if (Array.isArray(data.rewards.cardCopies) && data.rewards.cardCopies.length > 0) {
+            const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
+            notes.push(`Copies: ${copiesText}`);
           }
         }
 

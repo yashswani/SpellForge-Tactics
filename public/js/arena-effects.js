@@ -126,6 +126,12 @@
     footer.appendChild(valueRow);
 
     el.appendChild(mana);
+    if (card && Number.isInteger(card.level) && card.level >= 1) {
+      const levelBadge = document.createElement('div');
+      levelBadge.className = card.level > 1 ? 'sf-card-level is-upgraded' : 'sf-card-level';
+      levelBadge.textContent = `L${card.level}`;
+      el.appendChild(levelBadge);
+    }
     el.appendChild(name);
     el.appendChild(art);
     el.appendChild(footer);

@@ -1,4 +1,5 @@
 const { ALL_CARDS, DEFAULT_DECK, getUnlockedCards } = require('./cards');
+const { applyCardLevel, clampCardLevel, isUpgradableCard } = require('./progression');
 
 const DECK_SIZE = 8;
 const DAMAGING_EFFECTS = new Set(['DAMAGE', 'PIERCE', 'DRAIN', 'BURN']);
@@ -6,6 +7,14 @@ const CARD_BY_ID = new Map(ALL_CARDS.map((card) => [card.id, card]));
 
 function cloneCard(card) {
   return { ...card };
+}
+
+function getLevelFromMap(levelsByCardId, cardId) {
+  if (!levelsByCardId) return 1;
+  if (levelsByCardId instanceof Map) {
+    return levelsByCardId.get(cardId) || 1;
+  }
+  return levelsByCardId[cardId] || 1;
 }
 
 function validateDeckIds(cardIds, bestTrophies = 0) {
@@ -41,12 +50,10 @@ function validateDeckIds(cardIds, bestTrophies = 0) {
   return { ok: true, cards };
 }
 
-function resolveDeck(cardIds, bestTrophies = 0) {
+function resolveDeck(cardIds, bestTrophies = 0, levelsByCardId = null) {
   const result = validateDeckIds(cardIds, bestTrophies);
-  if (result.ok) {
-    return result.cards;
-  }
-  return DEFAULT_DECK.map(cloneCard);
+  const baseCards = result.ok ? result.cards : DEFAULT_DECK;
+  return baseCards.map((card) => applyCardLevel(card, getLevelFromMap(levelsByCardId, card.id)));
 }
 
 function shuffleWithRng(items, rng) {
@@ -58,10 +65,19 @@ function shuffleWithRng(items, rng) {
   return arr;
 }
 
-function pickBotDeck(bestTrophies = 0, rng = Math.random) {
+function getAverageLevel(cards) {
+  if (!Array.isArray(cards) || cards.length === 0) return 1;
+  const upgradable = cards.filter(isUpgradableCard);
+  const source = upgradable.length > 0 ? upgradable : cards;
+  const sum = source.reduce((acc, card) => acc + clampCardLevel(card.level || 1), 0);
+  return clampCardLevel(Math.round(sum / source.length));
+}
+
+function pickBotDeck(bestTrophies = 0, rng = Math.random, botLevel = 1) {
   const unlocked = getUnlockedCards(bestTrophies);
+  const safeLevel = clampCardLevel(botLevel);
   if (unlocked.length < DECK_SIZE) {
-    return DEFAULT_DECK.map(cloneCard);
+    return DEFAULT_DECK.map((card) => applyCardLevel(card, safeLevel));
   }
 
   const damagingPool = shuffleWithRng(
@@ -80,7 +96,7 @@ function pickBotDeck(bestTrophies = 0, rng = Math.random) {
     chosen.push(card);
   }
 
-  return shuffleWithRng(chosen, rng).map(cloneCard);
+  return shuffleWithRng(chosen, rng).map((card) => applyCardLevel(card, safeLevel));
 }
 
 function getAverageMana(cards) {
@@ -95,5 +111,6 @@ module.exports = {
   validateDeckIds,
   resolveDeck,
   pickBotDeck,
+  getAverageLevel,
   getAverageMana
 };

@@ -7,6 +7,7 @@ const {
   validateDeckIds,
   resolveDeck,
   pickBotDeck,
+  getAverageLevel,
   getAverageMana
 } = require('../game/deck');
 
@@ -67,4 +68,23 @@ test('getAverageMana computes rounded mean mana cost', () => {
   assert.equal(getAverageMana([]), 0);
   assert.equal(getAverageMana(DEFAULT_DECK), 3);
   assert.equal(getAverageMana([ALL_CARDS[0], ALL_CARDS[1]]), 3.5);
+});
+
+test('resolveDeck and pickBotDeck apply card levels without mutating catalog', () => {
+  const leveled = resolveDeck(DEFAULT_DECK.map((c) => c.id), 0, { 1: 5, 3: 3 });
+  assert.equal(leveled.find((c) => c.id === 1).value, 24);
+  assert.equal(leveled.find((c) => c.id === 3).value, 29);
+  assert.equal(ALL_CARDS.find((c) => c.id === 1).value, 18);
+
+  const avgLvl = getAverageLevel(leveled);
+  assert.equal(avgLvl, 2);
+
+  const botDeck = pickBotDeck(200, makeRng(7), avgLvl);
+  for (const card of botDeck) {
+    if (card.effectType === 'DRAW' || card.effectType === 'MANA') {
+      assert.equal(card.level, 1);
+    } else {
+      assert.equal(card.level, avgLvl);
+    }
+  }
 });

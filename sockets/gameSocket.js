@@ -1,8 +1,8 @@
 const pool = require('../config/db');
-const { DEFAULT_DECK } = require('../game/cards');
-const { resolveDeck, pickBotDeck } = require('../game/deck');
+const { DEFAULT_DECK, getUnlockedCards } = require('../game/cards');
+const { resolveDeck, pickBotDeck, getAverageLevel } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
-const { WIN_GOLD, calculateTrophies } = require('../game/progression');
+const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
 const {
   TOSS_DURATION_MS,
   TOSS_REVEAL_MS,
@@ -82,21 +82,28 @@ async function loadPlayerMatchData(userIds) {
     }
 
     const deckResult = await pool.query(
-      'SELECT user_id, card_id FROM user_cards WHERE user_id = ANY($1::int[]) AND in_deck = TRUE ORDER BY card_id',
+      'SELECT user_id, card_id, level, in_deck FROM user_cards WHERE user_id = ANY($1::int[]) ORDER BY card_id',
       [userIds]
     );
     const savedByUser = {};
+    const levelsByUser = {};
     for (const row of deckResult.rows) {
-      if (!savedByUser[row.user_id]) {
-        savedByUser[row.user_id] = [];
+      if (!levelsByUser[row.user_id]) {
+        levelsByUser[row.user_id] = {};
       }
-      savedByUser[row.user_id].push(Number(row.card_id));
+      levelsByUser[row.user_id][Number(row.card_id)] = Number(row.level) || 1;
+      if (row.in_deck) {
+        if (!savedByUser[row.user_id]) {
+          savedByUser[row.user_id] = [];
+        }
+        savedByUser[row.user_id].push(Number(row.card_id));
+      }
     }
 
     for (const id of userIds) {
       const entry = map[id];
       const savedIds = savedByUser[id] || null;
-      entry.deck = resolveDeck(savedIds, entry.bestTrophies);
+      entry.deck = resolveDeck(savedIds, entry.bestTrophies, levelsByUser[id] || null);
     }
   } catch (err) {
     console.error('Error loading player match data:', err);
@@ -206,6 +213,8 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
     );
     const newWinnerTrophies = winnerRow.trophies + winnerChange;
     const newLoserTrophies = loserRow.trophies + loserChange;
+    const newWinnerBest = Math.max(Number(winnerRow.best_trophies) || 0, newWinnerTrophies);
+    const cardCopies = pickWinCardCopies(getUnlockedCards(newWinnerBest));
 
     await client.query(
       'UPDATE users SET wins = wins + 1, trophies = $2, best_trophies = GREATEST(best_trophies, $2), gold = gold + $3 WHERE id = $1',
@@ -219,6 +228,15 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
       'INSERT INTO match_history (winner_id, loser_id, turns_played, winner_trophy_change, loser_trophy_change) VALUES ($1, $2, $3, $4, $5)',
       [winnerId, loserId, duel.turnNumber, winnerChange, loserChange]
     );
+    for (const reward of cardCopies) {
+      await client.query(
+        `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck)
+         VALUES ($1, $2, 1, $3, FALSE)
+         ON CONFLICT (user_id, card_id)
+         DO UPDATE SET copies = user_cards.copies + EXCLUDED.copies`,
+        [winnerId, reward.cardId, reward.copies]
+      );
+    }
 
     await client.query('COMMIT');
     inTransaction = false;
@@ -226,7 +244,8 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
     return {
       winnerChange,
       loserChange,
-      winnerGold: WIN_GOLD
+      winnerGold: WIN_GOLD,
+      cardCopies
     };
   } catch (err) {
     if (inTransaction && client) {
@@ -435,11 +454,12 @@ function initGameSockets(io) {
           socketId: currentSocket.id,
           deck: humanData.deck
         });
+        const botLevel = getAverageLevel(humanData.deck);
         const botPlayer = createPlayer({
           userId: botUserId,
           username: bot.username,
           socketId: null,
-          deck: pickBotDeck(humanData.bestTrophies)
+          deck: pickBotDeck(humanData.bestTrophies, Math.random, botLevel)
         });
 
         const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;

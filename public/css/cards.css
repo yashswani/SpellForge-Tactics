@@ -157,10 +157,33 @@
   line-height: 1;
 }
 
+.sf-card-level {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.44rem;
+  font-weight: 900;
+  line-height: 1.3;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.sf-card-level.is-upgraded {
+  color: #fef08a;
+  background: rgba(120, 53, 15, 0.92);
+  border-color: #fbbf24;
+}
+
 .sf-card-name {
   position: relative;
   z-index: 2;
   margin-left: 16px;
+  margin-right: 16px;
   margin-bottom: 2px;
   padding: 1px 3px 1px 4px;
   border-radius: 4px;
@@ -320,11 +343,20 @@
 
   .sf-hand-slot .sf-card-name {
     margin-left: 11px;
+    margin-right: 0;
     margin-bottom: 1px;
     padding: 1px 2px 1px 3px;
     font-size: 0.43rem;
     line-height: 1.05;
     min-height: 2.15em;
+  }
+
+  .sf-hand-slot .sf-card-level {
+    top: auto;
+    bottom: 20px;
+    right: 3px;
+    font-size: 0.4rem;
+    padding: 0 2px;
   }
 
   .sf-hand-slot .sf-card-footer {
@@ -628,7 +660,8 @@
 }
 
 .sf-card--mini .sf-card-name,
-.sf-card--mini .sf-card-meta {
+.sf-card--mini .sf-card-meta,
+.sf-card--mini .sf-card-level {
   display: none;
 }
 

@@ -8,6 +8,19 @@
   <link rel="stylesheet" href="/css/menu.css">
 </head>
 <body class="sf-menu-body">
+  <!-- In-page Upgrade Confirm Modal -->
+  <div id="upgradeModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgradeModalTitle">
+    <div class="sf-menu-panel sf-upgrade-modal">
+      <h2 id="upgradeModalTitle" class="sf-upgrade-modal-title">Upgrade Card</h2>
+      <p id="upgradeModalCard" class="sf-upgrade-modal-card"></p>
+      <div id="upgradeModalDetails" class="sf-upgrade-modal-details"></div>
+      <div class="sf-upgrade-modal-actions">
+        <button id="cancelUpgradeBtn" type="button" class="sf-btn sf-btn-ghost">Cancel</button>
+        <button id="confirmUpgradeBtn" type="button" class="sf-btn sf-btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <main class="sf-menu-shell sf-deck-shell">
     <!-- Top Header -->
     <header class="sf-lobby-top sf-deck-top">
@@ -25,7 +38,15 @@
             <path d="M12 15v4"/>
             <path d="M8 20h8"/>
           </svg>
-          <span>Best <%= bestTrophies %></span>
+          <span><%= bestTrophies %></span>
+        </div>
+
+        <div class="sf-counter sf-counter--gold" aria-label="Gold">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+            <polygon points="12,7 15,12 12,17 9,12" fill="#fef3c7"/>
+          </svg>
+          <span id="deckGold"><%= gold %></span>
         </div>
       </div>
     </header>
@@ -108,7 +129,7 @@
     </nav>
   </main>
 
-  <script id="deckData" type="application/json"><%- JSON.stringify({ allCards, selectedIds, bestTrophies }).replace(/</g, '\\u003c') %></script>
+  <script id="deckData" type="application/json"><%- JSON.stringify({ allCards, selectedIds, bestTrophies, gold, cardProgress, upgradeCosts, maxCardLevel }).replace(/</g, '\\u003c') %></script>
   <script src="/js/card-art.js"></script>
   <script src="/js/arena-effects.js"></script>
   <script src="/js/deck.js"></script>
