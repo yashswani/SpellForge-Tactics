@@ -172,6 +172,8 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
     const loserId = duel.playerIds.find(id => id !== winnerId);
     const loser = duel.players[loserId];
 
+    emitState(io, duel, 'STATE_UPDATED');
+
     const rewards = await finishDuel(roomId, duel, winner.userId, loser.userId);
 
     io.to(roomId).emit('DUEL_ENDED', {
