@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { ALL_CARDS } = require('../game/cards');
 const { isUpgradableCard } = require('../game/progression');
 const { ARENAS, getArenaForTrophies, getArenaProgress, getMatchArena } = require('../game/arenas');
+const { getChestItems } = require('../game/avatar');
 const {
   CHEST_TYPES,
   rollChestType,
@@ -10,6 +11,7 @@ const {
   getChestRemainingSeconds,
   isChestReady,
   getUnlockAt,
+  rollChestItem,
   rollChestRewards
 } = require('../game/chests');
 
@@ -96,4 +98,29 @@ test('chest rewards scale by rarity and only grant upgradable card copies', () =
   assert.ok(goldDrop.newCard !== null);
   const emptyPool = rollChestRewards('MAGIC', ALL_CARDS, () => 0.0, []);
   assert.equal(emptyPool.newCard, null);
+});
+
+test('chest avatar item drops obey chance, rarity, and no-duplicate rules', () => {
+  const items = getChestItems();
+  assert.equal(CHEST_TYPES.WOODEN.itemChance, 0.15);
+  assert.equal(CHEST_TYPES.SILVER.itemChance, 0.3);
+  assert.equal(CHEST_TYPES.GOLDEN.itemChance, 0.6);
+  assert.equal(CHEST_TYPES.MAGIC.itemChance, 1);
+
+  assert.equal(rollChestItem('WOODEN', items, [], () => 0.16), null);
+  const wHit = rollChestItem('WOODEN', items, [], () => 0.1);
+  assert.ok(wHit && wHit.rarity === 'common');
+
+  const sHit = rollChestItem('SILVER', items, [], () => 0.2);
+  assert.ok(sHit && (sHit.rarity === 'common' || sHit.rarity === 'rare'));
+
+  const gHit = rollChestItem('GOLDEN', items, [], () => 0.5);
+  assert.ok(gHit && (gHit.rarity === 'rare' || gHit.rarity === 'epic'));
+
+  const mHit = rollChestItem('MAGIC', items, [], () => 0.99);
+  assert.ok(mHit && mHit.rarity === 'epic');
+
+  const allEpics = items.filter((i) => i.rarity === 'epic').map((i) => i.id);
+  assert.equal(rollChestItem('MAGIC', items, allEpics, () => 0), null);
+  assert.equal(rollChestItem('MAGIC', items, items.map((i) => i.id), () => 0), null);
 });

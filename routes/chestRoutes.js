@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
 const { getOwnedCards, getChestEligibleUnownedCards } = require('../game/cards');
+const { getChestItems, resolveAvatar } = require('../game/avatar');
 const {
   CHEST_TYPES,
   getUnlockAt,
@@ -124,7 +125,7 @@ router.post('/open', authCheck, async (req, res) => {
     inTransaction = true;
 
     const userResult = await client.query(
-      'SELECT id, best_trophies, gold FROM users WHERE id = $1 FOR UPDATE',
+      'SELECT id, best_trophies, gold, avatar FROM users WHERE id = $1 FOR UPDATE',
       [userId]
     );
     if (userResult.rowCount === 0) {
@@ -180,7 +181,20 @@ router.post('/open', authCheck, async (req, res) => {
     const unlockedIds = unlockedRes.rows.map((r) => Number(r.card_id));
     const ownedCards = getOwnedCards(bestTrophies, unlockedIds);
     const eligibleUnowned = getChestEligibleUnownedCards(bestTrophies, unlockedIds);
-    const rewards = rollChestRewards(chest.chest_type, ownedCards, Math.random, eligibleUnowned);
+
+    const ownedItemsRes = await client.query(
+      'SELECT item_id FROM user_items WHERE user_id = $1 FOR UPDATE',
+      [userId]
+    );
+    const ownedItemIds = ownedItemsRes.rows.map((r) => String(r.item_id));
+    const rewards = rollChestRewards(
+      chest.chest_type,
+      ownedCards,
+      Math.random,
+      eligibleUnowned,
+      getChestItems(),
+      ownedItemIds
+    );
 
     const goldUpdate = await client.query(
       'UPDATE users SET gold = gold + $2 WHERE id = $1 RETURNING gold',
@@ -193,6 +207,14 @@ router.post('/open', authCheck, async (req, res) => {
          ON CONFLICT (user_id, card_id)
          DO UPDATE SET unlocked = TRUE`,
         [userId, rewards.newCard.cardId]
+      );
+    }
+    if (rewards.newItem) {
+      await client.query(
+        `INSERT INTO user_items (user_id, item_id)
+         VALUES ($1, $2)
+         ON CONFLICT (user_id, item_id) DO NOTHING`,
+        [userId, rewards.newItem.itemId]
       );
     }
     for (const copyReward of rewards.cardCopies) {
@@ -216,6 +238,7 @@ router.post('/open', authCheck, async (req, res) => {
       chestType: chest.chest_type,
       chestName: meta.name,
       gold: Number(goldUpdate.rows[0].gold) || 0,
+      avatar: resolveAvatar(user.avatar),
       rewards,
       serverNow: now
     });

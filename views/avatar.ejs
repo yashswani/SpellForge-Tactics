@@ -38,13 +38,14 @@
     </section>
   </main>
 
-  <script id="avatarEditorData" type="application/json"><%- JSON.stringify({ avatar, catalog }).replace(/</g, '\\u003c') %></script>
+  <script id="avatarEditorData" type="application/json"><%- JSON.stringify({ avatar, ownedItemIds, catalog }).replace(/</g, '\\u003c') %></script>
   <script src="/js/avatar.js"></script>
   <script>
     (function () {
       const data = JSON.parse(document.getElementById('avatarEditorData').textContent);
       const current = Object.assign({}, data.avatar);
       const catalog = data.catalog;
+      const ownedSet = new Set(Array.isArray(data.ownedItemIds) ? data.ownedItemIds.map(String) : []);
       let activeSlot = 'robe';
       let saving = false;
 
@@ -53,6 +54,25 @@
       const statusEl = document.getElementById('avatarStatus');
       const saveBtn = document.getElementById('saveAvatarBtn');
       const tabs = Array.from(document.querySelectorAll('.sf-avatar-tabs .sf-filter-btn'));
+
+      function isLockedItem(item) {
+        return Boolean(item && item.source === 'chest' && !ownedSet.has(item.id));
+      }
+
+      function hasLockedSelected() {
+        return Object.keys(catalog).some((slot) => {
+          const item = (catalog[slot] || []).find((entry) => entry.id === current[slot]);
+          return isLockedItem(item);
+        });
+      }
+
+      function syncSaveButton() {
+        const locked = hasLockedSelected();
+        saveBtn.disabled = saving || locked;
+        if (!saving) {
+          saveBtn.textContent = locked ? 'Locked Item Preview' : 'Save Avatar';
+        }
+      }
 
       function setStatus(msg, kind) {
         if (!msg) {
@@ -72,24 +92,56 @@
         optionsEl.innerHTML = '';
         const items = catalog[activeSlot] || [];
         for (const item of items) {
+          const locked = isLockedItem(item);
+          const selected = current[activeSlot] === item.id;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'sf-avatar-opt' + (current[activeSlot] === item.id ? ' is-selected' : '');
-          btn.setAttribute('aria-pressed', current[activeSlot] === item.id ? 'true' : 'false');
+          btn.className = 'sf-avatar-opt' + (selected ? ' is-selected' : '') + (locked ? ' is-locked' : '');
+          btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          btn.dataset.itemId = item.id;
 
           const swatch = document.createElement('span');
           swatch.className = 'sf-avatar-swatch';
           swatch.style.background = item.color;
           btn.appendChild(swatch);
 
+          const body = document.createElement('span');
+          body.className = 'sf-avatar-opt-body';
+
           const label = document.createElement('span');
           label.className = 'sf-avatar-opt-name';
           label.textContent = item.name;
-          btn.appendChild(label);
+          body.appendChild(label);
+
+          if (item.source === 'chest' && item.rarity) {
+            const meta = document.createElement('span');
+            meta.className = 'sf-item-meta';
+
+            const rarityPill = document.createElement('span');
+            rarityPill.className = `sf-item-rarity is-${item.rarity}`;
+            rarityPill.textContent = item.rarity.charAt(0).toUpperCase() + item.rarity.slice(1);
+            meta.appendChild(rarityPill);
+
+            if (locked) {
+              const lockLabel = document.createElement('span');
+              lockLabel.className = 'sf-item-lock-label';
+              lockLabel.textContent = 'Found in chests';
+              meta.appendChild(lockLabel);
+            }
+
+            body.appendChild(meta);
+          }
+
+          btn.appendChild(body);
 
           btn.addEventListener('click', () => {
             current[activeSlot] = item.id;
-            setStatus('', 'info');
+            if (hasLockedSelected()) {
+              setStatus('Previewing locked item — found in chests', 'error');
+            } else {
+              setStatus('', 'info');
+            }
+            syncSaveButton();
             renderPreview();
             renderOptions();
           });
@@ -111,9 +163,9 @@
       });
 
       saveBtn.addEventListener('click', async () => {
-        if (saving) return;
+        if (saving || hasLockedSelected()) return;
         saving = true;
-        saveBtn.disabled = true;
+        syncSaveButton();
         saveBtn.textContent = 'Saving...';
         try {
           const res = await fetch('/avatar', {
@@ -131,11 +183,11 @@
           setStatus('Network error while saving avatar.', 'error');
         } finally {
           saving = false;
-          saveBtn.disabled = false;
-          saveBtn.textContent = 'Save Avatar';
+          syncSaveButton();
         }
       });
 
+      syncSaveButton();
       renderPreview();
       renderOptions();
     })();

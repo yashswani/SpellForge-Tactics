@@ -12,7 +12,9 @@ const CHEST_TYPES = {
     goldMax: 45,
     totalCopies: 3,
     cardStacks: 2,
-    newCardChance: 0.25
+    newCardChance: 0.25,
+    itemChance: 0.15,
+    itemRarities: ['common']
   },
   SILVER: {
     type: 'SILVER',
@@ -23,7 +25,9 @@ const CHEST_TYPES = {
     goldMax: 100,
     totalCopies: 6,
     cardStacks: 2,
-    newCardChance: 0.5
+    newCardChance: 0.5,
+    itemChance: 0.3,
+    itemRarities: ['common', 'rare']
   },
   GOLDEN: {
     type: 'GOLDEN',
@@ -34,7 +38,9 @@ const CHEST_TYPES = {
     goldMax: 240,
     totalCopies: 12,
     cardStacks: 3,
-    newCardChance: 1
+    newCardChance: 1,
+    itemChance: 0.6,
+    itemRarities: ['rare', 'epic']
   },
   MAGIC: {
     type: 'MAGIC',
@@ -45,7 +51,9 @@ const CHEST_TYPES = {
     goldMax: 520,
     totalCopies: 24,
     cardStacks: 4,
-    newCardChance: 1
+    newCardChance: 1,
+    itemChance: 1,
+    itemRarities: ['epic']
   }
 };
 
@@ -93,7 +101,43 @@ function getUnlockAt(chestType, now = Date.now()) {
   return new Date(now + meta.unlockSeconds * 1000);
 }
 
-function rollChestRewards(chestType, ownedCards, rng = Math.random, eligibleUnownedCards = []) {
+function rollChestItem(chestType, allChestItems = [], ownedItemIds = [], rng = Math.random) {
+  const meta = CHEST_TYPES[chestType] || CHEST_TYPES.WOODEN;
+  if (!Array.isArray(allChestItems) || allChestItems.length === 0) return null;
+
+  const ownedSet = ownedItemIds instanceof Set
+    ? ownedItemIds
+    : new Set(Array.from(ownedItemIds || [], String));
+  const allowedRarities = new Set(meta.itemRarities || []);
+
+  const pool = allChestItems.filter((item) =>
+    item &&
+    item.source === 'chest' &&
+    allowedRarities.has(item.rarity) &&
+    !ownedSet.has(item.id)
+  );
+  if (pool.length === 0) return null;
+  if (rng() >= meta.itemChance) return null;
+
+  const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+  const picked = pool[idx];
+  return {
+    itemId: picked.id,
+    slot: picked.slot,
+    name: picked.name,
+    rarity: picked.rarity,
+    color: picked.color
+  };
+}
+
+function rollChestRewards(
+  chestType,
+  ownedCards,
+  rng = Math.random,
+  eligibleUnownedCards = [],
+  allChestItems = [],
+  ownedItemIds = []
+) {
   const meta = CHEST_TYPES[chestType] || CHEST_TYPES.WOODEN;
   const goldSpan = meta.goldMax - meta.goldMin + 1;
   const gold = meta.goldMin + Math.floor(rng() * goldSpan);
@@ -112,9 +156,11 @@ function rollChestRewards(chestType, ownedCards, rng = Math.random, eligibleUnow
     };
   }
 
+  const newItem = rollChestItem(chestType, allChestItems, ownedItemIds, rng);
+
   const pool = (Array.isArray(ownedCards) ? ownedCards : []).filter(isUpgradableCard);
   if (pool.length === 0) {
-    return { gold, cardCopies: [], newCard };
+    return { gold, cardCopies: [], newCard, newItem };
   }
 
   const shuffled = pool.slice();
@@ -136,7 +182,7 @@ function rollChestRewards(chestType, ownedCards, rng = Math.random, eligibleUnow
     });
   }
 
-  return { gold, cardCopies, newCard };
+  return { gold, cardCopies, newCard, newItem };
 }
 
 module.exports = {
@@ -148,5 +194,6 @@ module.exports = {
   getChestRemainingSeconds,
   isChestReady,
   getUnlockAt,
+  rollChestItem,
   rollChestRewards
 };

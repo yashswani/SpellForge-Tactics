@@ -4,42 +4,55 @@ const {
   AVATAR_SLOTS,
   AVATAR_CATALOG,
   DEFAULT_AVATAR,
+  getChestItems,
+  isItemOwned,
   validateAvatar,
   resolveAvatar,
   deriveBotAvatar
 } = require('../game/avatar');
 
-test('avatar catalog has 4 slots with at least 5 unique starter items each', () => {
+test('avatar catalog has 5 starter + 3 chest items (common/rare/epic) per slot with unique ids', () => {
   assert.deepEqual(AVATAR_SLOTS, ['robe', 'hat', 'staff', 'aura']);
+  const globalIds = new Set();
   for (const slot of AVATAR_SLOTS) {
     const items = AVATAR_CATALOG[slot];
-    assert.ok(items.length >= 5, `${slot} must have >= 5 options`);
-    const ids = new Set();
+    const starters = items.filter((i) => i.source === 'starter');
+    const chest = items.filter((i) => i.source === 'chest');
+    assert.equal(starters.length, 5);
+    assert.equal(chest.length, 3);
+    assert.deepEqual(chest.map((i) => i.rarity).sort(), ['common', 'epic', 'rare']);
     for (const item of items) {
-      assert.equal(typeof item.id, 'string');
-      assert.equal(item.source, 'starter');
-      assert.equal(ids.has(item.id), false);
-      ids.add(item.id);
+      assert.equal(globalIds.has(item.id), false, `Duplicate item id ${item.id}`);
+      globalIds.add(item.id);
     }
-    assert.ok(ids.has(DEFAULT_AVATAR[slot]));
+    assert.ok(starters.some((i) => i.id === DEFAULT_AVATAR[slot]));
   }
+  assert.equal(getChestItems().length, 12);
 });
 
-test('validateAvatar and resolveAvatar handle valid and invalid choices', () => {
+test('validateAvatar and isItemOwned enforce ownership for chest items', () => {
   assert.deepEqual(validateAvatar(DEFAULT_AVATAR), { ok: true, avatar: DEFAULT_AVATAR });
-  assert.equal(validateAvatar({ robe: 'bogus', hat: 'classic', staff: 'diamond', aura: 'arcane' }).ok, false);
-  assert.equal(validateAvatar(null).ok, false);
-  assert.deepEqual(resolveAvatar(null), DEFAULT_AVATAR);
+  assert.equal(validateAvatar({ ...DEFAULT_AVATAR, robe: 'robe_astral' }, []).ok, false);
+  assert.equal(validateAvatar({ ...DEFAULT_AVATAR, robe: 'robe_astral' }, ['robe_astral']).ok, true);
+  assert.equal(isItemOwned('hat', 'classic', []), true);
+  assert.equal(isItemOwned('hat', 'hat_phoenix', []), false);
+  assert.equal(isItemOwned('hat', 'hat_phoenix', ['hat_phoenix']), true);
+});
+
+test('resolveAvatar keeps valid chest items and falls back for unknown or wrong-slot ids', () => {
   assert.deepEqual(
-    resolveAvatar({ robe: 'crimson', hat: 'bad', staff: 'flame', aura: 123 }),
-    { robe: 'crimson', hat: 'classic', staff: 'flame', aura: 'arcane' }
+    resolveAvatar({ robe: 'robe_astral', hat: 'hat_phoenix', staff: 'staff_frost', aura: 'aura_prism' }),
+    { robe: 'robe_astral', hat: 'hat_phoenix', staff: 'staff_frost', aura: 'aura_prism' }
+  );
+  assert.deepEqual(
+    resolveAvatar({ robe: 'hat_phoenix', hat: 'unknown', staff: 'flame', aura: 123 }),
+    { robe: 'cobalt', hat: 'classic', staff: 'flame', aura: 'arcane' }
   );
 });
 
-test('deriveBotAvatar is deterministic and produces valid avatar objects', () => {
+test('deriveBotAvatar is deterministic and uses valid starter items', () => {
   const a1 = deriveBotAvatar(42);
   const a2 = deriveBotAvatar(42);
   assert.deepEqual(a1, a2);
-  assert.equal(validateAvatar(a1).ok, true);
-  assert.equal(Object.keys(a1).length, 4);
+  assert.equal(validateAvatar(a1, []).ok, true);
 });

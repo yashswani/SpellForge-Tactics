@@ -22,9 +22,9 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 - **30-second turn timer:** Human turns have a 30-second countdown (red in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
 - **Sudden death:** Starting at turn 40, the player starting a turn takes 5 shield-ignoring damage, increasing by 5 every 2 turns.
 - **5 sigil arenas:** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100). Matches use the arena theme of the higher-sigil player.
-- **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). New card drop chance per chest: Wooden 25%, Silver 50%, Golden 100%, Magic 100% (from eligible unowned chest-pool cards). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
+- **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). New card drop chance per chest: Wooden 25%, Silver 50%, Golden 100%, Magic 100% (from eligible unowned chest-pool cards). Avatar item drop chance per chest: Wooden 15% (common), Silver 30% (common/rare), Golden 60% (rare/epic), Magic 100% (epic). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
 - **Leaderboard & player profiles:** Centred top 50 leaderboard (`/leaderboard`) with a top-three podium, rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
-- **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter options per slot) with live inline SVG preview, displayed in the lobby, arena, and profile.
+- **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter + 3 chest items per slot across common, rare, and epic) with live inline SVG preview, locked chest-item previews, and server-side ownership checks. Displayed in the lobby, arena, and profile.
 - **Battle log, custom scrollbars & VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, element-themed draggable scrollbar on the deck card list, thin static arcane scrollbars elsewhere, `prefers-reduced-motion` support, and a History drawer showing recent cards plus a 50-entry battle log.
 
 ## Card Effects
@@ -116,6 +116,7 @@ Run `npm run migrate` after applying `db/schema.sql` on a fresh database. All mi
 - `004_chests.sql` — creates `user_chests` for the 4 timed reward chest slots.
 - `005_card_unlocks.sql` — adds `user_cards.unlocked` and backfills existing users once (skipped on re-runs).
 - `006_avatar.sql` — adds nullable `users.avatar` JSONB for customized mage looks.
+- `007_items.sql` — creates `user_items` for permanently unlocked chest avatar items.
 
 ## Render Deployment
 

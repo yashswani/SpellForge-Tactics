@@ -75,10 +75,75 @@
     return '<svg viewBox="0 0 80 60" aria-hidden="true"><rect width="80" height="60" rx="6" fill="#1f1436"/><path d="M16 32 Q40 10 64 26" stroke="#c084fc" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 44 Q42 26 60 40" stroke="#f5f3ff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
   }
 
-  function showRewardsModal(chestName, rewards) {
+  let avatarScriptPromise = null;
+
+  function ensureAvatarScript() {
+    if (window.SpellForgeAvatar && typeof window.SpellForgeAvatar.renderAvatarSvg === 'function') {
+      return Promise.resolve(window.SpellForgeAvatar);
+    }
+    if (avatarScriptPromise) return avatarScriptPromise;
+    avatarScriptPromise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = '/js/avatar.js';
+      script.onload = () => resolve(window.SpellForgeAvatar || null);
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+    return avatarScriptPromise;
+  }
+
+  function formatSlotLabel(slot) {
+    if (!slot) return '';
+    return slot.charAt(0).toUpperCase() + slot.slice(1);
+  }
+
+  function showRewardsModal(chestName, rewards, baseAvatar) {
     if (!modalEl) return;
     modalTitleEl.textContent = chestName;
     modalBodyEl.innerHTML = '';
+
+    if (rewards.newItem) {
+      const ni = rewards.newItem;
+      const rarity = String(ni.rarity || 'common').toLowerCase();
+      const box = document.createElement('div');
+      box.className = `sf-new-item-reveal is-${rarity}`;
+
+      const badge = document.createElement('div');
+      badge.className = 'sf-new-item-badge';
+      badge.textContent = `NEW ${rarity.toUpperCase()} ITEM!`;
+      box.appendChild(badge);
+
+      const mageStage = document.createElement('div');
+      mageStage.className = 'sf-new-item-mage';
+      box.appendChild(mageStage);
+
+      const previewAvatar = Object.assign({}, baseAvatar || {});
+      if (ni.slot && ni.itemId) {
+        previewAvatar[ni.slot] = ni.itemId;
+      }
+
+      if (window.SpellForgeAvatar && typeof window.SpellForgeAvatar.renderAvatarSvg === 'function') {
+        mageStage.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(previewAvatar, { facing: 'right' });
+      } else {
+        ensureAvatarScript().then((av) => {
+          if (av && typeof av.renderAvatarSvg === 'function') {
+            mageStage.innerHTML = av.renderAvatarSvg(previewAvatar, { facing: 'right' });
+          }
+        });
+      }
+
+      const title = document.createElement('div');
+      title.className = 'sf-new-item-name';
+      title.textContent = ni.name;
+      box.appendChild(title);
+
+      const meta = document.createElement('div');
+      meta.className = 'sf-new-item-meta';
+      meta.textContent = `${formatSlotLabel(ni.slot)} • ${rarity.charAt(0).toUpperCase() + rarity.slice(1)}`;
+      box.appendChild(meta);
+
+      modalBodyEl.appendChild(box);
+    }
 
     if (rewards.newCard) {
       const nc = rewards.newCard;
@@ -174,7 +239,7 @@
       if (goldEl && typeof json.gold === 'number') {
         goldEl.textContent = String(json.gold);
       }
-      showRewardsModal(json.chestName || 'Chest Opened', json.rewards || { gold: 0, cardCopies: [] });
+      showRewardsModal(json.chestName || 'Chest Opened', json.rewards || { gold: 0, cardCopies: [] }, json.avatar || null);
       render();
     } catch (err) {
       setStatus('Network error opening chest.');
