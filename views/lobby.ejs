@@ -169,9 +169,15 @@
     <section class="lb-chest-shelf" aria-label="Reward chests">
       <div class="lb-chest-shelf-head">
         <span class="lb-chest-shelf-title">Chest Shelf</span>
-        <button id="chestsInfoBtn" type="button" class="lb-chests-info-btn" aria-haspopup="dialog" aria-controls="chestGalleryModal">
-          Chests
-        </button>
+        <div class="lb-shelf-btns">
+          <a href="/watch" id="watchLiveBtn" class="lb-watch-btn">
+            <span class="lb-watch-dot" aria-hidden="true"></span>
+            Watch Live
+          </a>
+          <button id="chestsInfoBtn" type="button" class="lb-chests-info-btn" aria-haspopup="dialog" aria-controls="chestGalleryModal">
+            Chests
+          </button>
+        </div>
       </div>
       <div id="chestGrid" class="sf-chest-grid"></div>
       <div id="chestStatus" class="sf-chest-status" role="status" aria-live="polite" hidden></div>

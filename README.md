@@ -25,6 +25,7 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 - **5 sigil arenas & Arena Road (`/arena/road`):** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100), each with its own full-screen illustrated SVG scenery in combat (embers, tides, ruins, forge, stars). Matches use the arena theme of the higher-sigil player. Tap the lobby arena bar to view the Arena Road.
 - **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). New card drop chance per chest: Wooden 25%, Silver 50%, Golden 100%, Magic 100% (from eligible unowned chest-pool cards). Avatar item drop chance per chest: Wooden 15% (common), Silver 30% (common/rare), Golden 60% (rare/epic), Magic 100% (epic). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
 - **Leaderboard & player profiles:** Centred top 50 leaderboard (`/leaderboard`) with a top-three podium, rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
+- **Live spectating (`/watch`):** Logged-in players can browse live ongoing ranked matches sorted highest Sigils first and watch `/watch/:roomId` with a strict allow-listed view (names, avatars, Sigils, HP, shield, burn, mana, hand count, arena, played card animations, and winner — never hands, decks, rewards, or bot markers). Practice and training duels are never watchable. Separate Socket.io rooms, rate-limited events, and a 50-viewer cap per match.
 - **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter, 3 chest, and 6 shop-exclusive items per slot across common, rare, and epic) with live inline SVG preview, locked chest/shop previews, and server-side ownership checks. Displayed in the lobby, arena, and profile.
 - **Arcane Market (`/shop`):** Full-catalog fitting room selling all 36 chest/shop avatar items and all 36 chest-only cards for gold (cards above `best_trophies` are locked until reached). Today's saved offers appear as **Daily Deals at 20% off**; everything else is full price. Includes category tabs, rarity filters, a Hide owned toggle, and transactional row-locked purchases.
 - **Rate limiting:** In-memory limits protect login (10 failed attempts / 15m per IP + identifier, 50 per IP; cleared on successful login for that identifier), registration (5 attempts / hour per IP), and Socket.io game events (20 events / 5s per user).
@@ -158,7 +159,6 @@ The following are planned ideas and are not yet built:
 - Tournaments
 - Smarter bot strategy
 - Match replays
-- Spectator mode
 
 ### Progression
 - Daily quests

@@ -14,6 +14,18 @@ const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
 const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
 const { resolveAvatar, deriveBotAvatar } = require('../game/avatar');
 const { SOCKET_EVENT_LIMIT, createRateLimiter } = require('../middleware/rateLimit');
+const {
+  MAX_SPECTATORS_PER_MATCH,
+  WATCH_LIST_ROOM,
+  getSpectateRoom,
+  isValidRoomId,
+  isSpectatableDuel,
+  canJoinSpectator,
+  buildSpectatorCard,
+  buildSpectatorView,
+  buildSpectatorList,
+  buildSpectatorEndPayload
+} = require('../game/spectate');
 
 const socketEventLimiter = createRateLimiter(SOCKET_EVENT_LIMIT);
 const {
@@ -57,8 +69,56 @@ const timeoutStreaks = new Map();
 const botPlayersByRoom = new Map();
 const busyBotIds = new Set();
 const pendingUsers = new Set();
+const spectatorsByRoom = new Map();
 let matchmakingTimer = null;
 let matchmakingBusy = false;
+
+function getViewerCount(roomId) {
+  const set = spectatorsByRoom.get(roomId);
+  return set ? set.size : 0;
+}
+
+function listSpectatableDuels() {
+  return buildSpectatorList(activeDuels, getViewerCount);
+}
+
+function emitSpectateList(io) {
+  io.to(WATCH_LIST_ROOM).emit('SPECTATE_LIST', listSpectatableDuels());
+}
+
+function emitSpectateState(io, duel) {
+  if (!isSpectatableDuel(duel)) return;
+  const view = buildSpectatorView(duel, getViewerCount(duel.roomId));
+  if (view) {
+    io.to(getSpectateRoom(duel.roomId)).emit('SPECTATE_STATE', view);
+  }
+}
+
+function closeSpectateRoom(io, roomId, endPayload) {
+  const spectateRoom = getSpectateRoom(roomId);
+  if (endPayload) {
+    io.to(spectateRoom).emit('SPECTATE_ENDED', endPayload);
+  }
+  spectatorsByRoom.delete(roomId);
+  io.in(spectateRoom).socketsLeave(spectateRoom);
+  emitSpectateList(io);
+}
+
+function removeSpectatorFromRoom(io, socket, roomId) {
+  if (!isValidRoomId(roomId)) return false;
+  const set = spectatorsByRoom.get(roomId);
+  if (!set || !set.delete(socket.id)) return false;
+  if (set.size === 0) {
+    spectatorsByRoom.delete(roomId);
+  }
+  const spectateRoom = getSpectateRoom(roomId);
+  socket.leave(spectateRoom);
+  io.to(spectateRoom).emit('SPECTATE_VIEWERS', {
+    roomId,
+    viewerCount: getViewerCount(roomId)
+  });
+  return true;
+}
 
 function isBotPlayer(roomId, playerId) {
   const set = botPlayersByRoom.get(roomId);
@@ -120,6 +180,7 @@ function cleanupDuel(roomId, duel) {
   clearBotTimer(roomId);
   clearTossTimer(roomId);
   clearTurnTimer(roomId);
+  spectatorsByRoom.delete(roomId);
   const botSet = botPlayersByRoom.get(roomId);
   if (botSet) {
     for (const botId of botSet) {
@@ -239,11 +300,15 @@ function finishToss(io, roomId, duel) {
   duel.phase = 'play';
   duel.toss.endsAt = null;
 
-  io.to(roomId).emit('TOSS_RESULT', {
+  const tossPayload = {
     picks: { [p1Id]: pick1, [p2Id]: pick2 },
     winnerId,
     reason
-  });
+  };
+  io.to(roomId).emit('TOSS_RESULT', tossPayload);
+  if (isSpectatableDuel(duel)) {
+    io.to(getSpectateRoom(roomId)).emit('TOSS_RESULT', tossPayload);
+  }
 
   const revealTimer = setTimeout(() => {
     if (tossTimers.get(roomId) === revealTimer) {
@@ -252,6 +317,7 @@ function finishToss(io, roomId, duel) {
     if (activeDuels[roomId] !== duel) return;
     scheduleTurnTimer(io, roomId, duel);
     emitState(io, duel, 'STATE_UPDATED');
+    emitSpectateState(io, duel);
     scheduleBotTurn(io, roomId, duel);
   }, TOSS_REVEAL_MS);
   tossTimers.set(roomId, revealTimer);
@@ -323,12 +389,16 @@ function scheduleTurnTimer(io, roomId, duel) {
     const streakKey = `${roomId}:${expectedTurnOwner}`;
     const { count, forfeited } = recordTimeout(timeoutStreaks, streakKey);
 
-    io.to(roomId).emit('TURN_TIMEOUT', {
+    const timeoutPayload = {
       playerId: expectedTurnOwner,
       username: timedOutPlayer ? timedOutPlayer.username : 'Player',
       count,
       forfeited
-    });
+    };
+    io.to(roomId).emit('TURN_TIMEOUT', timeoutPayload);
+    if (isSpectatableDuel(duel)) {
+      io.to(getSpectateRoom(roomId)).emit('TURN_TIMEOUT', timeoutPayload);
+    }
 
     if (forfeited) {
       const winnerId = duel.playerIds.find(id => id !== expectedTurnOwner);
@@ -575,11 +645,18 @@ function scheduleBotTurn(io, roomId, duel) {
 }
 
 async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actorId = null) {
+  const spectatable = isSpectatableDuel(duel);
   if (playedCard && actorId !== null) {
     io.to(roomId).emit('CARD_PLAYED', {
       playerId: actorId,
       card: playedCard
     });
+    if (spectatable) {
+      io.to(getSpectateRoom(roomId)).emit('SPECTATE_CARD_PLAYED', {
+        playerId: actorId,
+        card: buildSpectatorCard(playedCard)
+      });
+    }
   }
 
   if (winnerId !== null) {
@@ -589,6 +666,9 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
     const loser = duel.players[loserId];
 
     emitState(io, duel, 'STATE_UPDATED');
+    if (spectatable) {
+      emitSpectateState(io, duel);
+    }
 
     const rewards = await finishDuel(roomId, duel, winner.userId, loser.userId);
 
@@ -602,11 +682,18 @@ async function emitOrFinish(io, roomId, duel, winnerId, playedCard = null, actor
       trainingLesson: duel.trainingLesson || null,
       rewards
     });
+
+    if (spectatable) {
+      closeSpectateRoom(io, roomId, buildSpectatorEndPayload(roomId, winner, loser));
+    }
     return;
   }
 
   scheduleTurnTimer(io, roomId, duel);
   emitState(io, duel, 'STATE_UPDATED');
+  if (spectatable) {
+    emitSpectateState(io, duel);
+  }
   scheduleBotTurn(io, roomId, duel);
 }
 
@@ -644,6 +731,7 @@ async function createHumanMatch(io, entry1, entry2) {
     s2.join(roomId);
 
     emitState(io, duelState, 'DUEL_STARTED');
+    emitSpectateList(io);
   } finally {
     pendingUsers.delete(entry1.userId);
     pendingUsers.delete(entry2.userId);
@@ -694,6 +782,7 @@ async function createRankedBotMatch(io, entry, botUser) {
     startToss(io, roomId, duelState);
     humanSocket.join(roomId);
     emitState(io, duelState, 'DUEL_STARTED');
+    emitSpectateList(io);
   } finally {
     if (!started) {
       busyBotIds.delete(botUser.id);
@@ -1061,10 +1150,78 @@ function initGameSockets(io) {
       await emitOrFinish(io, roomId, duel, result.winnerId);
     });
 
+    socket.on('WATCH_LIST_JOIN', () => {
+      if (!allowEvent()) return;
+      socket.join(WATCH_LIST_ROOM);
+      socket.emit('SPECTATE_LIST', listSpectatableDuels());
+    });
+
+    socket.on('WATCH_LIST_LEAVE', () => {
+      if (!allowEvent()) return;
+      socket.leave(WATCH_LIST_ROOM);
+    });
+
+    socket.on('SPECTATE_JOIN', (payload) => {
+      if (!allowEvent()) return;
+      const roomId = payload && typeof payload === 'object' ? payload.roomId : null;
+      if (!isValidRoomId(roomId)) {
+        return socket.emit('SPECTATE_NOT_FOUND', { roomId: '' });
+      }
+
+      const duel = activeDuels[roomId];
+      if (!isSpectatableDuel(duel)) {
+        return socket.emit('SPECTATE_NOT_FOUND', { roomId });
+      }
+
+      let set = spectatorsByRoom.get(roomId);
+      if (!set) {
+        set = new Set();
+        spectatorsByRoom.set(roomId, set);
+      }
+
+      const alreadyWatching = set.has(socket.id);
+      if (!alreadyWatching && !canJoinSpectator(set.size)) {
+        return socket.emit('SPECTATE_FULL', { roomId, maxViewers: MAX_SPECTATORS_PER_MATCH });
+      }
+
+      set.add(socket.id);
+      const spectateRoom = getSpectateRoom(roomId);
+      socket.join(spectateRoom);
+
+      const view = buildSpectatorView(duel, set.size);
+      socket.emit('SPECTATE_STATE', view);
+
+      if (!alreadyWatching) {
+        io.to(spectateRoom).emit('SPECTATE_VIEWERS', {
+          roomId,
+          viewerCount: set.size
+        });
+        emitSpectateList(io);
+      }
+    });
+
+    socket.on('SPECTATE_LEAVE', (payload) => {
+      if (!allowEvent()) return;
+      const roomId = payload && typeof payload === 'object' ? payload.roomId : null;
+      if (removeSpectatorFromRoom(io, socket, roomId)) {
+        emitSpectateList(io);
+      }
+    });
+
     socket.on('disconnect', () => {
       queueCancelled = true;
       queue = queue.filter(p => p.socketId !== socket.id);
       stopMatchmakingLoopIfEmpty();
+
+      let spectatorChanged = false;
+      for (const roomId of Array.from(spectatorsByRoom.keys())) {
+        if (removeSpectatorFromRoom(io, socket, roomId)) {
+          spectatorChanged = true;
+        }
+      }
+      if (spectatorChanged) {
+        emitSpectateList(io);
+      }
 
       for (const roomId in activeDuels) {
         const duel = activeDuels[roomId];
@@ -1094,6 +1251,7 @@ function initGameSockets(io) {
             const opponent = duel.players[opponentId];
             const opponentTimerKey = `${roomId}:${opponentId}`;
             const opponentIsBot = isBotPlayer(roomId, opponentId);
+            const spectatable = isSpectatableDuel(duel);
             const opponentPresent =
               opponent &&
               (opponentIsBot ||
@@ -1107,8 +1265,14 @@ function initGameSockets(io) {
                 disconnectedUsername,
                 rewards
               });
+              if (spectatable) {
+                closeSpectateRoom(io, roomId, buildSpectatorEndPayload(roomId, opponent, player));
+              }
             } else {
               cleanupDuel(roomId, duel);
+              if (spectatable) {
+                closeSpectateRoom(io, roomId, null);
+              }
             }
           }, 5000);
           disconnectTimers.set(timerKey, timer);
@@ -1121,6 +1285,7 @@ function initGameSockets(io) {
 
 module.exports = {
   initGameSockets,
+  listSpectatableDuels,
   shuffleDeck,
   DEFAULT_DECK,
   getPlayerView

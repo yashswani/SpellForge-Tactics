@@ -336,6 +336,40 @@ body.lb-scene-body {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
+.lb-shelf-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lb-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(251, 113, 133, 0.58);
+  background: rgba(127, 29, 29, 0.52);
+  color: #ffe4e6;
+  text-decoration: none;
+  font-size: 0.64rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lb-watch-btn:hover {
+  background: rgba(159, 18, 57, 0.68);
+}
+
+.lb-watch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #fb7185;
+  box-shadow: 0 0 6px #fb7185;
+}
+
 .lb-chests-info-btn {
   display: inline-flex;
   align-items: center;
