@@ -81,4 +81,19 @@ test('chest rewards scale by rarity and only grant upgradable card copies', () =
     const card = ALL_CARDS.find((c) => c.id === entry.cardId);
     assert.equal(isUpgradableCard(card), true);
   }
+
+  const eligible = ALL_CARDS.filter((c) => c.id === 12 || c.id === 13);
+  assert.equal(CHEST_TYPES.WOODEN.newCardChance, 0.25);
+  assert.equal(CHEST_TYPES.SILVER.newCardChance, 0.5);
+  assert.equal(CHEST_TYPES.GOLDEN.newCardChance, 1);
+  assert.equal(CHEST_TYPES.MAGIC.newCardChance, 1);
+
+  const woodDrop = rollChestRewards('WOODEN', ALL_CARDS, () => 0.1, eligible);
+  assert.ok(woodDrop.newCard && (woodDrop.newCard.cardId === 12 || woodDrop.newCard.cardId === 13));
+  const woodMiss = rollChestRewards('WOODEN', ALL_CARDS, () => 0.3, eligible);
+  assert.equal(woodMiss.newCard, null);
+  const goldDrop = rollChestRewards('GOLDEN', ALL_CARDS, () => 0.99, eligible);
+  assert.ok(goldDrop.newCard !== null);
+  const emptyPool = rollChestRewards('MAGIC', ALL_CARDS, () => 0.0, []);
+  assert.equal(emptyPool.newCard, null);
 });

@@ -9,6 +9,8 @@
   const data = JSON.parse(dataEl.textContent);
   const allCards = Array.isArray(data.allCards) ? data.allCards : [];
   const bestTrophies = Number(data.bestTrophies) || 0;
+  const unlockedSet = new Set((Array.isArray(data.unlockedIds) ? data.unlockedIds : []).map(Number));
+  const chestOnlySet = new Set((Array.isArray(data.chestOnlyIds) ? data.chestOnlyIds : []).map(Number));
   const upgradeCosts = data.upgradeCosts || {};
   const maxCardLevel = Number(data.maxCardLevel) || 5;
   const cardProgress = data.cardProgress || {};
@@ -219,11 +221,35 @@
     }
   }
 
+  function isOwned(card) {
+    if (!card) return false;
+    if (card.id >= 1 && card.id <= 8) return true;
+    if (unlockedSet.has(card.id)) return true;
+    if (chestOnlySet.has(card.id)) return false;
+    return card.unlockTrophies <= bestTrophies;
+  }
+
+  function getLockedLabel(card) {
+    if (card.unlockTrophies > bestTrophies) {
+      return `${card.unlockTrophies} Sigils`;
+    }
+    return 'Found in chests';
+  }
+
+  function getLockedDetail(card) {
+    if (card.unlockTrophies > bestTrophies) {
+      return chestOnlySet.has(card.id)
+        ? `Unlocks from chests at ${card.unlockTrophies} best sigils.`
+        : `Unlocks at ${card.unlockTrophies} best sigils.`;
+    }
+    return 'Found in chests.';
+  }
+
   function toggleCard(cardId) {
     const card = cardById.get(cardId);
     if (!card) return;
-    if (card.unlockTrophies > bestTrophies) {
-      setStatus(`${card.name} unlocks at ${card.unlockTrophies} best sigils.`, 'error');
+    if (!isOwned(card)) {
+      setStatus(`${card.name}: ${getLockedDetail(card)}`, 'error');
       return;
     }
 
@@ -258,7 +284,7 @@
       return;
     }
 
-    const locked = baseCard.unlockTrophies > bestTrophies;
+    const locked = !isOwned(baseCard);
     const inDeck = selectedIds.includes(baseCard.id);
     const upgradable = isUpgradable(baseCard);
     const prog = getProgress(baseCard.id);
@@ -295,7 +321,7 @@
     if (locked) {
       const lockMsg = document.createElement('div');
       lockMsg.className = 'sf-details-lock-note';
-      lockMsg.textContent = `Unlocks at ${baseCard.unlockTrophies} best sigils.`;
+      lockMsg.textContent = getLockedDetail(baseCard);
       actions.appendChild(lockMsg);
     } else {
       const toggleBtn = document.createElement('button');
@@ -396,7 +422,7 @@
       : allCards.filter((card) => card.element === activeElement);
 
     for (const baseCard of filtered) {
-      const locked = baseCard.unlockTrophies > bestTrophies;
+      const locked = !isOwned(baseCard);
       const selected = selectedSet.has(baseCard.id);
       const card = getLeveledCard(baseCard);
 
@@ -409,7 +435,7 @@
       tile.dataset.cardId = String(card.id);
       tile.dataset.element = card.element;
       tile.setAttribute('aria-label', locked
-        ? `${card.name}, locked, requires ${card.unlockTrophies} best sigils`
+        ? `${card.name}, locked, ${getLockedLabel(baseCard)}`
         : `${card.name}, level ${card.level}${selected ? ', in deck' : ''}`);
 
       const cardClasses = [
@@ -422,7 +448,7 @@
       if (locked) {
         const lockChip = document.createElement('span');
         lockChip.className = 'sf-pool-chip is-lock';
-        lockChip.textContent = `${card.unlockTrophies} Sigils`;
+        lockChip.textContent = getLockedLabel(baseCard);
         tile.appendChild(lockChip);
       } else if (selected) {
         const deckChip = document.createElement('span');

@@ -11,7 +11,8 @@ const CHEST_TYPES = {
     goldMin: 25,
     goldMax: 45,
     totalCopies: 3,
-    cardStacks: 2
+    cardStacks: 2,
+    newCardChance: 0.25
   },
   SILVER: {
     type: 'SILVER',
@@ -21,7 +22,8 @@ const CHEST_TYPES = {
     goldMin: 60,
     goldMax: 100,
     totalCopies: 6,
-    cardStacks: 2
+    cardStacks: 2,
+    newCardChance: 0.5
   },
   GOLDEN: {
     type: 'GOLDEN',
@@ -31,7 +33,8 @@ const CHEST_TYPES = {
     goldMin: 150,
     goldMax: 240,
     totalCopies: 12,
-    cardStacks: 3
+    cardStacks: 3,
+    newCardChance: 1
   },
   MAGIC: {
     type: 'MAGIC',
@@ -41,7 +44,8 @@ const CHEST_TYPES = {
     goldMin: 350,
     goldMax: 520,
     totalCopies: 24,
-    cardStacks: 4
+    cardStacks: 4,
+    newCardChance: 1
   }
 };
 
@@ -89,14 +93,28 @@ function getUnlockAt(chestType, now = Date.now()) {
   return new Date(now + meta.unlockSeconds * 1000);
 }
 
-function rollChestRewards(chestType, unlockedCards, rng = Math.random) {
+function rollChestRewards(chestType, ownedCards, rng = Math.random, eligibleUnownedCards = []) {
   const meta = CHEST_TYPES[chestType] || CHEST_TYPES.WOODEN;
   const goldSpan = meta.goldMax - meta.goldMin + 1;
   const gold = meta.goldMin + Math.floor(rng() * goldSpan);
 
-  const pool = (Array.isArray(unlockedCards) ? unlockedCards : []).filter(isUpgradableCard);
+  let newCard = null;
+  if (Array.isArray(eligibleUnownedCards) && eligibleUnownedCards.length > 0 && rng() < meta.newCardChance) {
+    const idx = Math.min(eligibleUnownedCards.length - 1, Math.floor(rng() * eligibleUnownedCards.length));
+    const picked = eligibleUnownedCards[idx];
+    newCard = {
+      cardId: picked.id,
+      name: picked.name,
+      element: picked.element,
+      manaCost: picked.manaCost,
+      effectType: picked.effectType,
+      value: picked.value
+    };
+  }
+
+  const pool = (Array.isArray(ownedCards) ? ownedCards : []).filter(isUpgradableCard);
   if (pool.length === 0) {
-    return { gold, cardCopies: [] };
+    return { gold, cardCopies: [], newCard };
   }
 
   const shuffled = pool.slice();
@@ -118,7 +136,7 @@ function rollChestRewards(chestType, unlockedCards, rng = Math.random) {
     });
   }
 
-  return { gold, cardCopies };
+  return { gold, cardCopies, newCard };
 }
 
 module.exports = {

@@ -1,6 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_DECK, ALL_CARDS, getUnlockedCards } = require('../game/cards');
+const {
+  DEFAULT_DECK,
+  ALL_CARDS,
+  isChestOnlyCard,
+  isCardOwned,
+  getOwnedCards,
+  getChestEligibleUnownedCards,
+  getUnlockedCards
+} = require('../game/cards');
 
 test('ALL_CARDS has 80 unique cards, 20 per element, and preserves starter ids 1-8', () => {
   assert.equal(ALL_CARDS.length, 80);
@@ -37,4 +45,18 @@ test('unlock tiers unlock 8 at 0 and 6 at each 100 trophies up to 1200', () => {
     assert.equal(getUnlockedCards(trophies).length, expected, `Expected ${expected} at ${trophies}`);
   }
   assert.equal(getUnlockedCards(5000).length, 80);
+});
+
+test('ownership grants first 3 cards per tier automatically and reserves last 3 for chests', () => {
+  assert.equal(getOwnedCards(0).length, 8);
+  assert.equal(getOwnedCards(100).length, 11);
+  assert.equal(isCardOwned(ALL_CARDS.find(c => c.id === 9), 100), true);
+  assert.equal(isCardOwned(ALL_CARDS.find(c => c.id === 11), 100), true);
+  assert.equal(isCardOwned(ALL_CARDS.find(c => c.id === 12), 100), false);
+  assert.equal(isChestOnlyCard(ALL_CARDS.find(c => c.id === 12)), true);
+  assert.equal(getChestEligibleUnownedCards(100).map(c => c.id).join(','), '12,13,14');
+  assert.equal(isCardOwned(ALL_CARDS.find(c => c.id === 12), 100, [12]), true);
+  assert.equal(getChestEligibleUnownedCards(100, [12]).map(c => c.id).join(','), '13,14');
+  assert.equal(getOwnedCards(1200).length, 44);
+  assert.equal(getChestEligibleUnownedCards(1200).length, 36);
 });

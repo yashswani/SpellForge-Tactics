@@ -87,3 +87,12 @@ test('every bot has a valid 8-card deck for its best_trophies with at least 4 da
     }
   }
 });
+
+test('every bot deck passes validateDeckIds when its own card ids are unlocked', () => {
+  const { bots } = generateRankedBots({ rng: createSeededRng(20261230) });
+  for (const bot of bots) {
+    const ids = bot.cards.map((c) => c.card_id);
+    const val = validateDeckIds(ids, bot.best_trophies, ids);
+    assert.equal(val.ok, true, `Expected valid deck for ${bot.username}: ${val.error}`);
+  }
+});

@@ -33,6 +33,8 @@ test('validateDeckIds rejects wrong length, duplicates, unknown IDs, and locked 
   assert.equal(validateDeckIds([1, 2, 3, 4, 5, 6, 7, 999], 1200).ok, false);
   assert.equal(validateDeckIds([1, 2, 3, 4, 5, 6, 7, 9], 0).ok, false);
   assert.equal(validateDeckIds([1, 2, 3, 4, 5, 6, 7, 9], 100).ok, true);
+  assert.equal(validateDeckIds([1, 2, 3, 4, 5, 6, 7, 12], 100).ok, false);
+  assert.equal(validateDeckIds([1, 2, 3, 4, 5, 6, 7, 12], 100, [12]).ok, true);
   assert.equal(validateDeckIds(['1', 2, 3, 4, 5, 6, 7, 8], 1200).ok, false);
   assert.equal(validateDeckIds(null, 1200).ok, false);
 });

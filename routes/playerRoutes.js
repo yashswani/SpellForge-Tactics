@@ -61,19 +61,23 @@ router.get('/:id', authCheck, async (req, res) => {
     const losses = Number(user.losses) || 0;
 
     const cardsResult = await pool.query(
-      'SELECT card_id, level, in_deck FROM user_cards WHERE user_id = $1 ORDER BY card_id',
+      'SELECT card_id, level, in_deck, unlocked FROM user_cards WHERE user_id = $1 ORDER BY card_id',
       [playerId]
     );
     const savedIds = [];
+    const unlockedIds = [];
     const levelsByCardId = {};
     for (const row of cardsResult.rows) {
       const cardId = Number(row.card_id);
       levelsByCardId[cardId] = clampCardLevel(row.level);
+      if (row.unlocked) {
+        unlockedIds.push(cardId);
+      }
       if (row.in_deck) {
         savedIds.push(cardId);
       }
     }
-    const deck = resolveDeck(savedIds, bestTrophies, levelsByCardId);
+    const deck = resolveDeck(savedIds, bestTrophies, levelsByCardId, unlockedIds);
 
     const historyResult = await pool.query(
       `SELECT mh.winner_id, mh.loser_id, mh.turns_played,

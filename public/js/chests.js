@@ -62,10 +62,50 @@
     statusEl.hidden = false;
   }
 
+  function getNewCardArtSvg(element) {
+    if (element === 'FIRE') {
+      return '<svg viewBox="0 0 80 60" aria-hidden="true"><rect width="80" height="60" rx="6" fill="#2d110d"/><path d="M40 8 Q58 26 52 44 Q46 54 40 54 Q34 54 28 44 Q22 26 40 8 Z" fill="#ff5722"/><path d="M40 24 Q48 34 45 45 Q42 50 40 50 Q38 50 35 45 Q32 34 40 24 Z" fill="#fde047"/></svg>';
+    }
+    if (element === 'WATER') {
+      return '<svg viewBox="0 0 80 60" aria-hidden="true"><rect width="80" height="60" rx="6" fill="#0b2436"/><path d="M40 10 Q58 32 54 44 A14 14 0 0 1 26 44 Q22 32 40 10 Z" fill="#00d2ff"/><path d="M35 38 Q36 45 42 47" stroke="#e0f2fe" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>';
+    }
+    if (element === 'EARTH') {
+      return '<svg viewBox="0 0 80 60" aria-hidden="true"><rect width="80" height="60" rx="6" fill="#13261a"/><polygon points="40,10 60,26 54,50 26,50 20,26" fill="#4ade80"/><polygon points="40,18 51,28 47,44 33,44 29,28" fill="#dcfce7" opacity="0.6"/></svg>';
+    }
+    return '<svg viewBox="0 0 80 60" aria-hidden="true"><rect width="80" height="60" rx="6" fill="#1f1436"/><path d="M16 32 Q40 10 64 26" stroke="#c084fc" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 44 Q42 26 60 40" stroke="#f5f3ff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
+  }
+
   function showRewardsModal(chestName, rewards) {
     if (!modalEl) return;
     modalTitleEl.textContent = chestName;
     modalBodyEl.innerHTML = '';
+
+    if (rewards.newCard) {
+      const nc = rewards.newCard;
+      const box = document.createElement('div');
+      box.className = `sf-new-card-reveal is-${String(nc.element || 'AIR').toLowerCase()}`;
+      const badge = document.createElement('div');
+      badge.className = 'sf-new-card-badge';
+      badge.textContent = 'NEW CARD UNLOCKED!';
+      box.appendChild(badge);
+
+      const art = document.createElement('div');
+      art.className = 'sf-new-card-art';
+      art.innerHTML = getNewCardArtSvg(nc.element);
+      box.appendChild(art);
+
+      const title = document.createElement('div');
+      title.className = 'sf-new-card-name';
+      title.textContent = `${nc.name} (${nc.manaCost} Mana)`;
+      box.appendChild(title);
+
+      const meta = document.createElement('div');
+      meta.className = 'sf-new-card-meta';
+      meta.textContent = `${nc.element} • ${nc.effectType} ${nc.value}`;
+      box.appendChild(meta);
+
+      modalBodyEl.appendChild(box);
+    }
 
     const goldLine = document.createElement('div');
     goldLine.className = 'sf-reward-gold';

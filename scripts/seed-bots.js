@@ -116,8 +116,8 @@ async function run() {
 
       for (const card of bot.cards) {
         await client.query(
-          `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck)
-           VALUES ($1, $2, $3, $4, TRUE)`,
+          `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck, unlocked)
+           VALUES ($1, $2, $3, $4, TRUE, TRUE)`,
           [userId, card.card_id, card.level, card.copies]
         );
       }

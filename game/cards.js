@@ -109,6 +109,42 @@ const UNLOCKABLE_CARDS = [
 
 const ALL_CARDS = [...DEFAULT_DECK, ...UNLOCKABLE_CARDS];
 
+function normalizeUnlockedIds(unlockedCardIds) {
+  if (!unlockedCardIds) return new Set();
+  if (unlockedCardIds instanceof Set) return unlockedCardIds;
+  return new Set(Array.from(unlockedCardIds, Number));
+}
+
+function isChestOnlyCard(card) {
+  if (!card || !Number.isInteger(card.id) || card.id < 9) return false;
+  return ((card.id - 9) % 6) >= 3;
+}
+
+function isCardOwned(card, bestTrophies = 0, unlockedCardIds = null) {
+  if (!card) return false;
+  if (card.id >= 1 && card.id <= 8) return true;
+  const safeBest = Number(bestTrophies) || 0;
+  const unlockedSet = normalizeUnlockedIds(unlockedCardIds);
+  if (unlockedSet.has(card.id)) return true;
+  if (isChestOnlyCard(card)) return false;
+  return card.unlockTrophies <= safeBest;
+}
+
+function getOwnedCards(bestTrophies = 0, unlockedCardIds = null) {
+  const unlockedSet = normalizeUnlockedIds(unlockedCardIds);
+  return ALL_CARDS.filter(card => isCardOwned(card, bestTrophies, unlockedSet));
+}
+
+function getChestEligibleUnownedCards(bestTrophies = 0, unlockedCardIds = null) {
+  const safeBest = Number(bestTrophies) || 0;
+  const unlockedSet = normalizeUnlockedIds(unlockedCardIds);
+  return ALL_CARDS.filter(card =>
+    isChestOnlyCard(card) &&
+    card.unlockTrophies <= safeBest &&
+    !unlockedSet.has(card.id)
+  );
+}
+
 function getUnlockedCards(trophies = 0) {
   const safeTrophies = Number(trophies) || 0;
   return ALL_CARDS.filter(card => card.unlockTrophies <= safeTrophies);
@@ -117,5 +153,9 @@ function getUnlockedCards(trophies = 0) {
 module.exports = {
   DEFAULT_DECK,
   ALL_CARDS,
+  isChestOnlyCard,
+  isCardOwned,
+  getOwnedCards,
+  getChestEligibleUnownedCards,
   getUnlockedCards
 };

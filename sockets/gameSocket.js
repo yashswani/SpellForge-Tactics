@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { DEFAULT_DECK, getUnlockedCards } = require('../game/cards');
+const { DEFAULT_DECK, getOwnedCards } = require('../game/cards');
 const { resolveDeck, pickBotDeck, getAverageLevel } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
@@ -146,6 +146,7 @@ async function loadPlayerMatchData(userIds) {
     map[id] = {
       trophies: 0,
       bestTrophies: 0,
+      unlockedIds: [],
       deck: resolveDeck(null, 0)
     };
   }
@@ -158,33 +159,44 @@ async function loadPlayerMatchData(userIds) {
       map[row.id] = {
         trophies: Number(row.trophies) || 0,
         bestTrophies: Number(row.best_trophies) || 0,
+        unlockedIds: [],
         deck: resolveDeck(null, 0)
       };
     }
 
     const deckResult = await pool.query(
-      'SELECT user_id, card_id, level, in_deck FROM user_cards WHERE user_id = ANY($1::int[]) ORDER BY card_id',
+      'SELECT user_id, card_id, level, in_deck, unlocked FROM user_cards WHERE user_id = ANY($1::int[]) ORDER BY card_id',
       [userIds]
     );
     const savedByUser = {};
     const levelsByUser = {};
+    const unlockedByUser = {};
     for (const row of deckResult.rows) {
+      const cardId = Number(row.card_id);
       if (!levelsByUser[row.user_id]) {
         levelsByUser[row.user_id] = {};
       }
-      levelsByUser[row.user_id][Number(row.card_id)] = Number(row.level) || 1;
+      levelsByUser[row.user_id][cardId] = Number(row.level) || 1;
+      if (row.unlocked) {
+        if (!unlockedByUser[row.user_id]) {
+          unlockedByUser[row.user_id] = [];
+        }
+        unlockedByUser[row.user_id].push(cardId);
+      }
       if (row.in_deck) {
         if (!savedByUser[row.user_id]) {
           savedByUser[row.user_id] = [];
         }
-        savedByUser[row.user_id].push(Number(row.card_id));
+        savedByUser[row.user_id].push(cardId);
       }
     }
 
     for (const id of userIds) {
       const entry = map[id];
       const savedIds = savedByUser[id] || null;
-      entry.deck = resolveDeck(savedIds, entry.bestTrophies, levelsByUser[id] || null);
+      const unlockedIds = unlockedByUser[id] || [];
+      entry.unlockedIds = unlockedIds;
+      entry.deck = resolveDeck(savedIds, entry.bestTrophies, levelsByUser[id] || null, unlockedIds);
     }
   } catch (err) {
     console.error('Error loading player match data:', err);
@@ -350,7 +362,12 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
     const newWinnerTrophies = winnerRow.trophies + winnerChange;
     const newLoserTrophies = loserRow.trophies + loserChange;
     const newWinnerBest = Math.max(Number(winnerRow.best_trophies) || 0, newWinnerTrophies);
-    const cardCopies = pickWinCardCopies(getUnlockedCards(newWinnerBest));
+    const winnerUnlockedRes = await client.query(
+      'SELECT card_id FROM user_cards WHERE user_id = $1 AND unlocked = TRUE',
+      [winnerId]
+    );
+    const winnerUnlockedIds = winnerUnlockedRes.rows.map((r) => Number(r.card_id));
+    const cardCopies = pickWinCardCopies(getOwnedCards(newWinnerBest, winnerUnlockedIds));
 
     await client.query(
       'UPDATE users SET wins = wins + 1, trophies = $2, best_trophies = GREATEST(best_trophies, $2), gold = gold + $3 WHERE id = $1',
@@ -747,7 +764,7 @@ function initGameSockets(io) {
           userId: botUserId,
           username: bot.username,
           socketId: null,
-          deck: pickBotDeck(humanData.bestTrophies, Math.random, botLevel)
+          deck: pickBotDeck(humanData.bestTrophies, Math.random, botLevel, humanData.unlockedIds)
         });
 
         const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;

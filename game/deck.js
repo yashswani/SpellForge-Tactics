@@ -1,4 +1,4 @@
-const { ALL_CARDS, DEFAULT_DECK, getUnlockedCards } = require('./cards');
+const { ALL_CARDS, DEFAULT_DECK, isChestOnlyCard, isCardOwned, getOwnedCards } = require('./cards');
 const { applyCardLevel, clampCardLevel, isUpgradableCard } = require('./progression');
 
 const DECK_SIZE = 8;
@@ -17,7 +17,7 @@ function getLevelFromMap(levelsByCardId, cardId) {
   return levelsByCardId[cardId] || 1;
 }
 
-function validateDeckIds(cardIds, bestTrophies = 0) {
+function validateDeckIds(cardIds, bestTrophies = 0, unlockedCardIds = null) {
   if (!Array.isArray(cardIds)) {
     return { ok: false, error: 'Deck must be a list of 8 card IDs.' };
   }
@@ -40,7 +40,10 @@ function validateDeckIds(cardIds, bestTrophies = 0) {
     if (!card) {
       return { ok: false, error: `Card ID ${rawId} does not exist.` };
     }
-    if (card.unlockTrophies > safeBest) {
+    if (!isCardOwned(card, safeBest, unlockedCardIds)) {
+      if (isChestOnlyCard(card) && card.unlockTrophies <= safeBest) {
+        return { ok: false, error: `${card.name} is found in chests.` };
+      }
       return { ok: false, error: `${card.name} requires ${card.unlockTrophies} best sigils.` };
     }
     seen.add(rawId);
@@ -50,8 +53,8 @@ function validateDeckIds(cardIds, bestTrophies = 0) {
   return { ok: true, cards };
 }
 
-function resolveDeck(cardIds, bestTrophies = 0, levelsByCardId = null) {
-  const result = validateDeckIds(cardIds, bestTrophies);
+function resolveDeck(cardIds, bestTrophies = 0, levelsByCardId = null, unlockedCardIds = null) {
+  const result = validateDeckIds(cardIds, bestTrophies, unlockedCardIds);
   const baseCards = result.ok ? result.cards : DEFAULT_DECK;
   return baseCards.map((card) => applyCardLevel(card, getLevelFromMap(levelsByCardId, card.id)));
 }
@@ -73,8 +76,8 @@ function getAverageLevel(cards) {
   return clampCardLevel(Math.round(sum / source.length));
 }
 
-function pickBotDeck(bestTrophies = 0, rng = Math.random, botLevel = 1) {
-  const unlocked = getUnlockedCards(bestTrophies);
+function pickBotDeck(bestTrophies = 0, rng = Math.random, botLevel = 1, unlockedCardIds = null) {
+  const unlocked = getOwnedCards(bestTrophies, unlockedCardIds);
   const safeLevel = clampCardLevel(botLevel);
   if (unlocked.length < DECK_SIZE) {
     return DEFAULT_DECK.map((card) => applyCardLevel(card, safeLevel));

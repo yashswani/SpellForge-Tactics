@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
-const { getUnlockedCards } = require('../game/cards');
+const { getOwnedCards, getChestEligibleUnownedCards } = require('../game/cards');
 const {
   CHEST_TYPES,
   getUnlockAt,
@@ -173,12 +173,28 @@ router.post('/open', authCheck, async (req, res) => {
     }
 
     const bestTrophies = Number(user.best_trophies) || 0;
-    const rewards = rollChestRewards(chest.chest_type, getUnlockedCards(bestTrophies));
+    const unlockedRes = await client.query(
+      'SELECT card_id FROM user_cards WHERE user_id = $1 AND unlocked = TRUE FOR UPDATE',
+      [userId]
+    );
+    const unlockedIds = unlockedRes.rows.map((r) => Number(r.card_id));
+    const ownedCards = getOwnedCards(bestTrophies, unlockedIds);
+    const eligibleUnowned = getChestEligibleUnownedCards(bestTrophies, unlockedIds);
+    const rewards = rollChestRewards(chest.chest_type, ownedCards, Math.random, eligibleUnowned);
 
     const goldUpdate = await client.query(
       'UPDATE users SET gold = gold + $2 WHERE id = $1 RETURNING gold',
       [userId, rewards.gold]
     );
+    if (rewards.newCard) {
+      await client.query(
+        `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck, unlocked)
+         VALUES ($1, $2, 1, 0, FALSE, TRUE)
+         ON CONFLICT (user_id, card_id)
+         DO UPDATE SET unlocked = TRUE`,
+        [userId, rewards.newCard.cardId]
+      );
+    }
     for (const copyReward of rewards.cardCopies) {
       await client.query(
         `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck)

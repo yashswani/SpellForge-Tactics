@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
-const { ALL_CARDS } = require('../game/cards');
+const { ALL_CARDS, isChestOnlyCard, isCardOwned } = require('../game/cards');
 const { validateDeckIds, resolveDeck, getAverageMana } = require('../game/deck');
 const {
   MAX_CARD_LEVEL,
@@ -14,6 +14,7 @@ const {
 
 const router = express.Router();
 const CARD_BY_ID = new Map(ALL_CARDS.map((card) => [card.id, card]));
+const CHEST_ONLY_IDS = ALL_CARDS.filter(isChestOnlyCard).map((card) => card.id);
 
 function parseSubmittedIds(body) {
   let raw = body ? body.cardIds : undefined;
@@ -53,10 +54,11 @@ async function loadDeckPageData(userId) {
   }
   const user = userResult.rows[0];
   const rowsResult = await pool.query(
-    'SELECT card_id, level, copies, in_deck FROM user_cards WHERE user_id = $1 ORDER BY card_id',
+    'SELECT card_id, level, copies, in_deck, unlocked FROM user_cards WHERE user_id = $1 ORDER BY card_id',
     [userId]
   );
   const savedIds = [];
+  const unlockedIds = [];
   const levelsByCardId = {};
   const cardProgress = {};
 
@@ -66,19 +68,23 @@ async function loadDeckPageData(userId) {
     const copies = Math.max(0, Number(row.copies) || 0);
     levelsByCardId[id] = level;
     cardProgress[id] = { level, copies };
+    if (row.unlocked) {
+      unlockedIds.push(id);
+    }
     if (row.in_deck) {
       savedIds.push(id);
     }
   }
 
   const bestTrophies = Number(user.best_trophies) || 0;
-  const deck = resolveDeck(savedIds, bestTrophies, levelsByCardId);
+  const deck = resolveDeck(savedIds, bestTrophies, levelsByCardId, unlockedIds);
 
   return {
     user,
     bestTrophies,
     deck,
     selectedIds: deck.map((card) => card.id),
+    unlockedIds,
     cardProgress,
     avgMana: getAverageMana(deck)
   };
@@ -97,6 +103,8 @@ router.get('/', authCheck, async (req, res) => {
       gold: Number(data.user.gold) || 0,
       allCards: ALL_CARDS,
       selectedIds: data.selectedIds,
+      unlockedIds: data.unlockedIds,
+      chestOnlyIds: CHEST_ONLY_IDS,
       cardProgress: data.cardProgress,
       upgradeCosts: UPGRADE_COSTS,
       maxCardLevel: MAX_CARD_LEVEL,
@@ -130,9 +138,14 @@ router.post('/', authCheck, async (req, res) => {
 
     const user = userResult.rows[0];
     const bestTrophies = Number(user.best_trophies) || 0;
+    const unlockedRes = await pool.query(
+      'SELECT card_id FROM user_cards WHERE user_id = $1 AND unlocked = TRUE',
+      [userId]
+    );
+    const unlockedIds = unlockedRes.rows.map((r) => Number(r.card_id));
     const validation = cardIds === null
       ? { ok: false, error: 'Please select exactly 8 valid cards.' }
-      : validateDeckIds(cardIds, bestTrophies);
+      : validateDeckIds(cardIds, bestTrophies, unlockedIds);
 
     if (!validation.ok) {
       if (wantsJson) {
@@ -146,6 +159,8 @@ router.post('/', authCheck, async (req, res) => {
         gold: Number(user.gold) || 0,
         allCards: ALL_CARDS,
         selectedIds: data ? data.selectedIds : resolveDeck(null, bestTrophies).map((c) => c.id),
+        unlockedIds: data ? data.unlockedIds : unlockedIds,
+        chestOnlyIds: CHEST_ONLY_IDS,
         cardProgress: data ? data.cardProgress : {},
         upgradeCosts: UPGRADE_COSTS,
         maxCardLevel: MAX_CARD_LEVEL,
@@ -241,15 +256,6 @@ router.post('/upgrade', authCheck, async (req, res) => {
     const bestTrophies = Number(user.best_trophies) || 0;
     const gold = Number(user.gold) || 0;
 
-    if (card.unlockTrophies > bestTrophies) {
-      await client.query('ROLLBACK');
-      inTransaction = false;
-      return res.status(400).json({
-        ok: false,
-        error: `${card.name} requires ${card.unlockTrophies} best sigils.`
-      });
-    }
-
     await client.query(
       `INSERT INTO user_cards (user_id, card_id, level, copies, in_deck)
        VALUES ($1, $2, 1, 0, FALSE)
@@ -258,10 +264,19 @@ router.post('/upgrade', authCheck, async (req, res) => {
     );
 
     const cardRowResult = await client.query(
-      'SELECT level, copies FROM user_cards WHERE user_id = $1 AND card_id = $2 FOR UPDATE',
+      'SELECT level, copies, unlocked FROM user_cards WHERE user_id = $1 AND card_id = $2 FOR UPDATE',
       [userId, cardId]
     );
     const cardRow = cardRowResult.rows[0];
+    const ownedUnlockedIds = cardRow.unlocked ? [cardId] : [];
+    if (!isCardOwned(card, bestTrophies, ownedUnlockedIds)) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      const errMsg = isChestOnlyCard(card) && card.unlockTrophies <= bestTrophies
+        ? `${card.name} is found in chests.`
+        : `${card.name} requires ${card.unlockTrophies} best sigils.`;
+      return res.status(400).json({ ok: false, error: errMsg });
+    }
     const currentLevel = clampCardLevel(cardRow.level);
     const currentCopies = Math.max(0, Number(cardRow.copies) || 0);
 
