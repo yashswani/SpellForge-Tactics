@@ -16,16 +16,18 @@
   <div id="tossOverlay" class="sf-toss-overlay hidden" role="dialog" aria-modal="true" aria-label="Rune Clash"></div>
 
   <!-- Game Overlay for End / Disconnect -->
-  <div id="gameOverlay" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6">
-    <div class="bg-[#1F2833] p-8 rounded-xl border-2 border-[#A855F7] max-w-md w-full shadow-2xl">
-      <h2 id="overlayTitle" class="text-3xl font-bold mb-4 text-white">Duel Ended</h2>
-      <p id="overlayMessage" class="text-xl font-semibold mb-6 text-gray-200"></p>
-      <p id="overlayNote" class="hidden text-sm text-gray-300 mb-4"></p>
-      <div id="overlayActions" class="hidden flex flex-col gap-2 mb-3">
+  <div id="gameOverlay" class="hidden sf-end-backdrop" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+    <div id="endCard" class="sf-end-card">
+      <div id="endCrest" class="sf-end-crest" aria-hidden="true"></div>
+      <h2 id="overlayTitle" class="sf-end-title">Duel Ended</h2>
+      <p id="overlayMessage" class="sf-end-message"></p>
+      <div id="overlayRewardsGrid" class="sf-end-rewards hidden"></div>
+      <p id="overlayNote" class="hidden sf-end-note"></p>
+      <div id="overlayActions" class="sf-end-actions">
         <button id="overlayNextLessonBtn" type="button" class="hidden sf-overlay-btn sf-overlay-btn--primary">Next Lesson</button>
-        <a id="overlayLobbyBtn" href="/lobby" class="sf-overlay-btn sf-overlay-btn--ghost">Back to Lobby</a>
+        <a id="overlayLobbyBtn" href="/lobby" class="sf-overlay-btn sf-overlay-btn--primary">Back to Lobby</a>
       </div>
-      <p id="overlayRedirectText" class="text-sm text-gray-400">Redirecting to Lobby...</p>
+      <p id="overlayRedirectText" class="sf-end-redirect">Redirecting to Lobby...</p>
     </div>
   </div>
 
@@ -43,90 +45,168 @@
     </div>
   </aside>
 
+  <!-- Full-Screen Arena Backdrop & 5 Distinct Sceneries -->
+  <div id="arenaBackdrop" class="sf-global-backdrop" aria-hidden="true">
+    <svg class="sf-backdrop-svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="bf_sky" x1="0" y1="0" x2="0" y2="1">
+          <stop id="bf_sky_0" offset="0%" stop-color="#090c1c"/>
+          <stop id="bf_sky_1" offset="45%" stop-color="#1b143b"/>
+          <stop id="bf_sky_2" offset="78%" stop-color="#3c1e5c"/>
+          <stop id="bf_sky_3" offset="100%" stop-color="#6b2d68"/>
+        </linearGradient>
+        <radialGradient id="bf_moon" cx="50%" cy="34%" r="38%">
+          <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.45"/>
+          <stop offset="50%" stop-color="#a855f7" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="bf_floor" x1="0" y1="0" x2="0" y2="1">
+          <stop id="bf_floor_0" offset="0%" stop-color="#221e3a"/>
+          <stop id="bf_floor_1" offset="45%" stop-color="#171728"/>
+          <stop id="bf_floor_2" offset="100%" stop-color="#0e101c"/>
+        </linearGradient>
+        <radialGradient id="bf_sigil" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/>
+          <stop offset="65%" stop-color="#3b82f6" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="800" height="420" fill="url(#bf_sky)"/>
+      <rect width="800" height="310" fill="url(#bf_moon)"/>
+
+      <!-- 1. Ember Hollow -->
+      <g id="scenery-ember-hollow" class="sf-scenery is-active">
+        <path d="M0 296 L96 196 L184 268 L296 178 L384 252 L488 188 L592 262 L696 192 L800 264 L800 310 L0 310 Z" fill="#18122f" opacity="0.9"/>
+        <path d="M130 296 L146 270 L170 296 Z M610 296 L630 262 L652 296 Z" fill="#ff5722" opacity="0.28"/>
+        <g class="sf-scenery-float" fill="#fb923c" opacity="0.8">
+          <circle cx="120" cy="210" r="3"/><circle cx="240" cy="140" r="2.2"/><circle cx="380" cy="180" r="2.8"/>
+          <circle cx="510" cy="126" r="2.4"/><circle cx="640" cy="194" r="3.2"/><circle cx="720" cy="150" r="2"/>
+        </g>
+        <g stroke="#ff5722" stroke-width="2" opacity="0.38" fill="none">
+          <path d="M120 340 Q180 356 230 338 T320 366"/>
+          <path d="M480 354 Q560 336 620 362 T730 348"/>
+        </g>
+      </g>
+
+      <!-- 2. Tidal Citadel -->
+      <g id="scenery-tidal-citadel" class="sf-scenery">
+        <g fill="#0c2d48" opacity="0.85">
+          <rect x="64" y="130" width="38" height="170" rx="4"/>
+          <path d="M58 134 Q83 96 108 134 Z"/>
+          <rect x="698" y="130" width="38" height="170" rx="4"/>
+          <path d="M692 134 Q717 96 742 134 Z"/>
+          <path d="M102 180 Q400 90 698 180" fill="none" stroke="#38bdf8" stroke-width="4" opacity="0.28"/>
+        </g>
+        <path d="M0 282 Q100 250 200 282 T400 282 T600 282 T800 282 V310 H0 Z" fill="#0284c7" opacity="0.36"/>
+        <path d="M0 292 Q120 268 240 292 T480 292 T720 292 T800 288 V314 H0 Z" fill="#38bdf8" opacity="0.28"/>
+        <g class="sf-scenery-float" fill="none" stroke="#bae6fd" stroke-width="1.6" opacity="0.65">
+          <circle cx="160" cy="200" r="6"/><circle cx="290" cy="140" r="4"/><circle cx="490" cy="160" r="7"/>
+          <circle cx="620" cy="210" r="5"/><circle cx="380" cy="110" r="3.5"/>
+        </g>
+      </g>
+
+      <!-- 3. Emerald Ruins -->
+      <g id="scenery-emerald-ruins" class="sf-scenery">
+        <g fill="#10291c" opacity="0.9">
+          <rect x="84" y="150" width="30" height="150"/>
+          <rect x="150" y="176" width="24" height="124"/>
+          <path d="M76 150 H122 V162 H76 Z"/>
+          <rect x="630" y="164" width="28" height="136"/>
+          <rect x="692" y="140" width="32" height="160"/>
+          <path d="M624 164 Q676 102 730 140" fill="none" stroke="#166534" stroke-width="10"/>
+          <polygon points="400,196 418,224 412,296 388,296 382,224" fill="#14532d" stroke="#4ade80" stroke-width="1.5" opacity="0.72"/>
+        </g>
+        <g class="sf-scenery-float" fill="#86efac" opacity="0.78">
+          <path d="M180 180 Q194 168 202 184 Q188 190 180 180 Z"/>
+          <path d="M560 156 Q574 144 582 160 Q568 166 560 156 Z"/>
+          <path d="M320 128 Q330 118 338 130 Q326 136 320 128 Z"/>
+          <circle cx="480" cy="214" r="2.8"/><circle cx="250" cy="232" r="2.5"/>
+        </g>
+      </g>
+
+      <!-- 4. Crimson Forge -->
+      <g id="scenery-crimson-forge" class="sf-scenery">
+        <g stroke="#7f1d1d" stroke-width="4" opacity="0.65">
+          <line x1="150" y1="0" x2="150" y2="170" stroke-dasharray="10 6"/>
+          <line x1="650" y1="0" x2="650" y2="150" stroke-dasharray="10 6"/>
+        </g>
+        <path d="M0 296 L110 220 L190 220 L220 264 L310 264 L330 296 Z" fill="#230b0e"/>
+        <path d="M800 296 L690 212 L610 212 L580 258 L490 258 L470 296 Z" fill="#230b0e"/>
+        <path d="M110 296 Q160 254 210 296 M590 296 Q640 248 690 296" fill="#ff5722" opacity="0.4"/>
+        <path d="M0 326 Q200 310 400 326 T800 326" fill="none" stroke="#ff5722" stroke-width="6" opacity="0.34"/>
+        <g class="sf-scenery-float" fill="#fde047" opacity="0.88">
+          <circle cx="140" cy="230" r="2.4"/><circle cx="260" cy="180" r="2"/><circle cx="530" cy="164" r="2.6"/>
+          <circle cx="670" cy="212" r="2.2"/><circle cx="400" cy="220" r="3"/>
+        </g>
+      </g>
+
+      <!-- 5. Astral Sanctum -->
+      <g id="scenery-astral-sanctum" class="sf-scenery">
+        <circle cx="400" cy="140" r="92" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="8 8" opacity="0.42"/>
+        <ellipse cx="400" cy="140" rx="145" ry="42" transform="rotate(-14 400 140)" fill="none" stroke="#c084fc" stroke-width="1.8" opacity="0.5"/>
+        <g stroke="#e9d5ff" stroke-width="1" opacity="0.42">
+          <polyline points="110,80 180,110 240,68 310,104" fill="none"/>
+          <polyline points="500,98 580,62 650,116 720,76" fill="none"/>
+        </g>
+        <g fill="#facc15" opacity="0.88">
+          <polygon points="110,74 114,80 110,86 106,80"/><polygon points="240,62 244,68 240,74 236,68"/>
+          <polygon points="580,56 584,62 580,68 576,62"/><polygon points="650,110 654,116 650,122 646,116"/>
+        </g>
+        <g class="sf-scenery-float" fill="#f5d0fe" opacity="0.8">
+          <polygon points="120,210 132,166 144,210 132,232"/>
+          <polygon points="656,204 668,158 680,204 668,226"/>
+        </g>
+      </g>
+
+      <rect x="0" y="294" width="800" height="126" fill="url(#bf_floor)"/>
+      <line id="bf_horizon" x1="0" y1="294" x2="800" y2="294" stroke="#a855f7" stroke-width="2" opacity="0.58"/>
+      <g stroke="#94a3b8" stroke-width="1" opacity="0.18">
+        <line x1="400" y1="294" x2="400" y2="420"/>
+        <line x1="290" y1="294" x2="120" y2="420"/>
+        <line x1="510" y1="294" x2="680" y2="420"/>
+        <line x1="170" y1="294" x2="-40" y2="420"/>
+        <line x1="630" y1="294" x2="840" y2="420"/>
+        <line x1="0" y1="330" x2="800" y2="330"/>
+        <line x1="0" y1="372" x2="800" y2="372"/>
+      </g>
+      <ellipse cx="400" cy="356" rx="184" ry="38" fill="url(#bf_sigil)"/>
+      <ellipse cx="400" cy="356" rx="128" ry="26" fill="none" stroke="#a855f7" stroke-width="1.6" opacity="0.45"/>
+      <ellipse cx="400" cy="356" rx="74" ry="15" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.42"/>
+    </svg>
+  </div>
+
   <main class="sf-shell">
-    <!-- Top Opponent Bar -->
-    <header id="opponentPanel" class="sf-panel sf-top-bar">
-      <div class="sf-opp-info">
-        <div class="sf-opp-row">
-          <div class="sf-player-meta">
-            <span id="opponentName" class="sf-player-name">Opponent</span>
-            <span id="opponentShieldText" class="sf-shield-badge"></span>
-            <span id="opponentBurnText" class="sf-burn-badge"></span>
+    <!-- Floating Opponent Plate -->
+    <header id="opponentPanel" class="sf-top-bar">
+      <div class="sf-plate sf-opp-plate">
+        <div id="oppPlateAvatar" class="sf-plate-avatar" aria-hidden="true"></div>
+        <div class="sf-opp-info">
+          <div class="sf-opp-row">
+            <div class="sf-player-meta">
+              <span id="opponentName" class="sf-player-name">Opponent</span>
+              <span id="opponentShieldText" class="sf-shield-badge"></span>
+              <span id="opponentBurnText" class="sf-burn-badge"></span>
+            </div>
           </div>
-        </div>
-        <div class="sf-hp-track">
-          <div id="opponentHpBar" class="sf-hp-fill" style="width: 100%;"></div>
-          <span id="opponentHpText" class="sf-hp-text">100 / 100</span>
+          <div class="sf-hp-track">
+            <div id="opponentHpBar" class="sf-hp-fill" style="width: 100%;"></div>
+            <span id="opponentHpText" class="sf-hp-text">100 / 100</span>
+          </div>
         </div>
       </div>
 
       <div class="sf-top-right">
         <div id="opponentHand" class="sf-opponent-hand" aria-label="Opponent hand"></div>
         <button id="historyToggleBtn" type="button" class="sf-history-btn" aria-expanded="false" aria-controls="historyDrawer">
-          History
+          Log
           <span id="historyCount" class="sf-history-count">0</span>
         </button>
       </div>
     </header>
 
-    <!-- Middle Illustrated Battlefield -->
+    <!-- Middle Open Battlefield -->
     <section id="battlefield" class="sf-battlefield" aria-label="Battlefield">
       <div class="sf-battle-status" id="arenaNameBadge"></div>
-      <svg class="sf-backdrop-svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="bf_sky" x1="0" y1="0" x2="0" y2="1">
-            <stop id="bf_sky_0" offset="0%" stop-color="#090c1c"/>
-            <stop id="bf_sky_1" offset="45%" stop-color="#1b143b"/>
-            <stop id="bf_sky_2" offset="78%" stop-color="#3c1e5c"/>
-            <stop id="bf_sky_3" offset="100%" stop-color="#6b2d68"/>
-          </linearGradient>
-          <radialGradient id="bf_moon" cx="50%" cy="34%" r="36%">
-            <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.45"/>
-            <stop offset="50%" stop-color="#a855f7" stop-opacity="0.16"/>
-            <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="bf_floor" x1="0" y1="0" x2="0" y2="1">
-            <stop id="bf_floor_0" offset="0%" stop-color="#221e3a"/>
-            <stop id="bf_floor_1" offset="45%" stop-color="#171728"/>
-            <stop id="bf_floor_2" offset="100%" stop-color="#0e101c"/>
-          </linearGradient>
-          <radialGradient id="bf_sigil" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/>
-            <stop offset="65%" stop-color="#3b82f6" stop-opacity="0.14"/>
-            <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <rect width="800" height="420" fill="url(#bf_sky)"/>
-        <rect width="800" height="310" fill="url(#bf_moon)"/>
-        <circle cx="400" cy="118" r="38" fill="#ede9fe" opacity="0.24"/>
-        <circle cx="400" cy="118" r="26" fill="#f5f3ff" opacity="0.42"/>
-        <g fill="#f5f3ff" opacity="0.65">
-          <circle cx="96" cy="48" r="1.5"/>
-          <circle cx="188" cy="76" r="1.2"/>
-          <circle cx="270" cy="36" r="1.8"/>
-          <circle cx="534" cy="44" r="1.6"/>
-          <circle cx="628" cy="82" r="1.2"/>
-          <circle cx="718" cy="54" r="1.8"/>
-          <circle cx="132" cy="124" r="1.2"/>
-          <circle cx="678" cy="130" r="1.4"/>
-        </g>
-        <path d="M0 286 L74 226 L138 258 L224 196 L306 262 L364 240 L432 268 L516 206 L608 254 L686 218 L754 252 L800 228 L800 296 L0 296 Z" fill="#18122f" opacity="0.88"/>
-        <path d="M0 296 L92 252 L176 278 L272 246 L358 282 L456 248 L556 280 L654 244 L738 274 L800 256 L800 308 L0 308 Z" fill="#121024"/>
-        <rect x="0" y="294" width="800" height="126" fill="url(#bf_floor)"/>
-        <line id="bf_horizon" x1="0" y1="294" x2="800" y2="294" stroke="#a855f7" stroke-width="2" opacity="0.5"/>
-        <g stroke="#64748b" stroke-width="1" opacity="0.22">
-          <line x1="400" y1="294" x2="400" y2="420"/>
-          <line x1="290" y1="294" x2="120" y2="420"/>
-          <line x1="510" y1="294" x2="680" y2="420"/>
-          <line x1="170" y1="294" x2="-40" y2="420"/>
-          <line x1="630" y1="294" x2="840" y2="420"/>
-          <line x1="0" y1="328" x2="800" y2="328"/>
-          <line x1="0" y1="368" x2="800" y2="368"/>
-        </g>
-        <ellipse cx="400" cy="356" rx="180" ry="38" fill="url(#bf_sigil)"/>
-        <ellipse cx="400" cy="356" rx="126" ry="26" fill="none" stroke="#a855f7" stroke-width="1.6" opacity="0.45"/>
-        <ellipse cx="400" cy="356" rx="74" ry="15" fill="none" stroke="#38bdf8" stroke-width="1.2" opacity="0.42"/>
-      </svg>
 
       <!-- Turn Banner -->
       <div class="sf-turn-banner">
@@ -244,18 +324,21 @@
       </div>
     </section>
 
-    <!-- Bottom Player Dock -->
-    <footer id="playerPanel" class="sf-panel sf-dock">
+    <!-- Floating Player Plate + Curved Hand Ledge + Round Timer-Ring End Turn -->
+    <footer id="playerPanel" class="sf-dock">
       <div class="sf-dock-top">
-        <div class="sf-player-vitals">
-          <div class="sf-player-meta">
-            <span id="playerName" class="sf-player-name"><%= username %></span>
-            <span id="playerShieldText" class="sf-shield-badge"></span>
-            <span id="playerBurnText" class="sf-burn-badge"></span>
-          </div>
-          <div class="sf-hp-track">
-            <div id="playerHpBar" class="sf-hp-fill" style="width: 100%;"></div>
-            <span id="playerHpText" class="sf-hp-text">100 / 100</span>
+        <div class="sf-plate sf-player-plate">
+          <div id="playerPlateAvatar" class="sf-plate-avatar" aria-hidden="true"></div>
+          <div class="sf-player-vitals">
+            <div class="sf-player-meta">
+              <span id="playerName" class="sf-player-name"><%= username %></span>
+              <span id="playerShieldText" class="sf-shield-badge"></span>
+              <span id="playerBurnText" class="sf-burn-badge"></span>
+            </div>
+            <div class="sf-hp-track">
+              <div id="playerHpBar" class="sf-hp-fill" style="width: 100%;"></div>
+              <span id="playerHpText" class="sf-hp-text">100 / 100</span>
+            </div>
           </div>
         </div>
 
@@ -265,11 +348,17 @@
         </div>
       </div>
 
-      <div class="sf-dock-bottom">
+      <div class="sf-dock-bottom sf-hand-ledge">
         <div id="playerHand" class="sf-hand" aria-label="Your hand"></div>
-        <button id="endTurnBtn" type="button" disabled class="sf-end-turn-btn is-disabled">
-          End Turn
-        </button>
+        <div class="sf-end-turn-wrap">
+          <svg class="sf-timer-ring-svg" viewBox="0 0 76 76" aria-hidden="true">
+            <circle class="sf-timer-ring-bg" cx="38" cy="38" r="34"/>
+            <circle id="turnTimerRing" class="sf-timer-ring-fg" cx="38" cy="38" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63"/>
+          </svg>
+          <button id="endTurnBtn" type="button" disabled class="sf-end-turn-btn is-disabled">
+            End<br>Turn
+          </button>
+        </div>
       </div>
     </footer>
   </main>
@@ -301,18 +390,32 @@
     let lastOpponentAvatarKey = '';
 
     const turnTimerFill = document.getElementById('turnTimerFill');
+    const turnTimerRing = document.getElementById('turnTimerRing');
+    const RING_CIRC = 213.63;
 
     function updateTurnTimerBar() {
-      if (!turnTimerFill) return;
       if (!turnTimerDeadline || duelEnded) {
-        turnTimerFill.style.width = '0%';
-        turnTimerFill.classList.remove('is-warning');
+        if (turnTimerFill) {
+          turnTimerFill.style.width = '0%';
+          turnTimerFill.classList.remove('is-warning');
+        }
+        if (turnTimerRing) {
+          turnTimerRing.style.strokeDashoffset = String(RING_CIRC);
+          turnTimerRing.classList.remove('is-warning');
+        }
         return;
       }
       const remaining = Math.max(0, turnTimerDeadline - Date.now());
-      const pct = Math.max(0, Math.min(100, (remaining / turnTimerDuration) * 100));
-      turnTimerFill.style.width = `${pct}%`;
-      turnTimerFill.classList.toggle('is-warning', remaining > 0 && remaining <= 10000);
+      const ratio = Math.max(0, Math.min(1, remaining / turnTimerDuration));
+      const isWarn = remaining > 0 && remaining <= 10000;
+      if (turnTimerFill) {
+        turnTimerFill.style.width = `${ratio * 100}%`;
+        turnTimerFill.classList.toggle('is-warning', isWarn);
+      }
+      if (turnTimerRing) {
+        turnTimerRing.style.strokeDashoffset = String(RING_CIRC * (1 - ratio));
+        turnTimerRing.classList.toggle('is-warning', isWarn);
+      }
     }
 
     function applyTurnTimer(timerInfo) {
@@ -479,12 +582,16 @@
       const bf = document.getElementById('battlefield');
       if (bf) {
         bf.style.setProperty('--arena-accent', t.accent);
-        bf.style.borderColor = t.accent;
       }
+      document.body.style.setProperty('--arena-accent', t.accent);
       const badge = document.getElementById('arenaNameBadge');
       if (badge) {
         badge.textContent = arena.name || '';
       }
+      const key = arena.key || 'ember-hollow';
+      document.querySelectorAll('.sf-scenery').forEach((layer) => {
+        layer.classList.toggle('is-active', layer.id === `scenery-${key}`);
+      });
       const setStop = (id, color) => {
         const el = document.getElementById(id);
         if (el && color) el.setAttribute('stop-color', color);
@@ -506,8 +613,13 @@
       if (isMine && key === lastPlayerAvatarKey) return;
       if (!isMine && key === lastOpponentAvatarKey) return;
       const host = document.getElementById(hostId);
-      if (!host) return;
-      host.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(avatar, { facing });
+      if (host) {
+        host.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(avatar, { facing });
+      }
+      const plateHost = document.getElementById(isMine ? 'playerPlateAvatar' : 'oppPlateAvatar');
+      if (plateHost) {
+        plateHost.innerHTML = window.SpellForgeAvatar.renderAvatarSvg(avatar, { facing });
+      }
       if (isMine) lastPlayerAvatarKey = key;
       else lastOpponentAvatarKey = key;
     }
@@ -876,6 +988,83 @@
       });
     });
 
+    function renderEndOverlay({ isWinner, title, message, rewardItems, noteText, showNextLesson, nextLessonNum, autoRedirectMs }) {
+      const overlay = document.getElementById('gameOverlay');
+      const endCard = document.getElementById('endCard');
+      const endCrest = document.getElementById('endCrest');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayMsg = document.getElementById('overlayMessage');
+      const overlayGrid = document.getElementById('overlayRewardsGrid');
+      const overlayNote = document.getElementById('overlayNote');
+      const overlayRedirectText = document.getElementById('overlayRedirectText');
+
+      if (endCard) {
+        endCard.classList.toggle('is-victory', isWinner);
+        endCard.classList.toggle('is-defeat', !isWinner);
+      }
+      if (endCrest) {
+        endCrest.innerHTML = isWinner
+          ? '<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 40,22 60,24 45,38 49,58 32,48 15,58 19,38 4,24 24,22" fill="#fde047" stroke="#f59e0b" stroke-width="2.5"/></svg>'
+          : '<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,6 54,32 32,58 10,32" fill="#450a0a" stroke="#fb7185" stroke-width="3"/><line x1="22" y1="22" x2="42" y2="42" stroke="#fda4af" stroke-width="3" stroke-linecap="round"/><line x1="42" y1="22" x2="22" y2="42" stroke="#fda4af" stroke-width="3" stroke-linecap="round"/></svg>';
+      }
+      if (overlayTitle) overlayTitle.textContent = title;
+      overlayMsg.textContent = message;
+      overlayMsg.className = isWinner ? 'sf-end-message is-win' : 'sf-end-message is-lose';
+
+      if (overlayGrid) {
+        overlayGrid.innerHTML = '';
+        if (Array.isArray(rewardItems) && rewardItems.length > 0) {
+          for (const item of rewardItems) {
+            const chip = document.createElement('div');
+            chip.className = `sf-reward-chip is-${item.kind || 'info'}`;
+            const lbl = document.createElement('span');
+            lbl.className = 'sf-reward-chip-label';
+            lbl.textContent = item.label;
+            const val = document.createElement('strong');
+            val.className = 'sf-reward-chip-val';
+            val.textContent = item.value;
+            chip.appendChild(lbl);
+            chip.appendChild(val);
+            overlayGrid.appendChild(chip);
+          }
+          overlayGrid.classList.remove('hidden');
+        } else {
+          overlayGrid.classList.add('hidden');
+        }
+      }
+
+      if (noteText) {
+        overlayNote.textContent = noteText;
+        overlayNote.classList.remove('hidden');
+      } else {
+        overlayNote.textContent = '';
+        overlayNote.classList.add('hidden');
+      }
+
+      if (overlayNextLessonBtn) {
+        if (showNextLesson) {
+          pendingNextTrainingLesson = nextLessonNum;
+          overlayNextLessonBtn.textContent = `Start Lesson ${nextLessonNum}`;
+          overlayNextLessonBtn.disabled = false;
+          overlayNextLessonBtn.classList.remove('hidden');
+        } else {
+          pendingNextTrainingLesson = null;
+          overlayNextLessonBtn.classList.add('hidden');
+        }
+      }
+
+      if (overlayRedirectText) {
+        overlayRedirectText.classList.toggle('hidden', !autoRedirectMs);
+      }
+
+      overlay.classList.remove('hidden');
+      if (autoRedirectMs) {
+        setTimeout(() => {
+          window.location.href = '/lobby';
+        }, autoRedirectMs);
+      }
+    }
+
     socket.on('DUEL_ENDED', (data) => {
       duelEnded = true;
       applyTurnTimer(null);
@@ -884,88 +1073,64 @@
 
       effects.enqueueAfterAnimations(() => {
         const isWinner = data.winnerId === currentUserId;
-        const overlay = document.getElementById('gameOverlay');
-        const overlayMsg = document.getElementById('overlayMessage');
-        const overlayNote = document.getElementById('overlayNote');
-        const overlayActions = document.getElementById('overlayActions');
-        const overlayRedirectText = document.getElementById('overlayRedirectText');
 
         if (data.isTraining) {
           const lessonNum = Number(data.trainingLesson) || 1;
           const tr = data.rewards || {};
           const isReplay = Boolean(tr.isReplay);
-          overlayMsg.textContent = isWinner
-            ? (lessonNum === 3 ? 'Training Complete!' : `Lesson ${lessonNum} Complete!`)
-            : 'Try Again!';
-          overlayMsg.className = isWinner ? 'text-3xl font-bold text-green-400 mb-4' : 'text-3xl font-bold text-amber-300 mb-4';
-
-          const notes = [];
-          if (isReplay) {
-            notes.push('Replay match: no gold reward');
-          } else if (isWinner && tr.goldAwarded > 0) {
-            notes.push(`Gold: +${tr.goldAwarded}`);
-          } else {
-            notes.push('No Sigils, chests, or match history changes');
+          const rewardItems = [];
+          if (!isReplay && isWinner && tr.goldAwarded > 0) {
+            rewardItems.push({ kind: 'gold', label: 'Gold', value: `+${tr.goldAwarded}` });
           }
-          overlayNote.textContent = notes.join(' | ');
-          overlayNote.classList.remove('hidden');
-
-          if (overlayActions) overlayActions.classList.remove('hidden');
-          if (overlayRedirectText) overlayRedirectText.classList.add('hidden');
-
-          if (overlayNextLessonBtn) {
-            if (isWinner && lessonNum < 3) {
-              pendingNextTrainingLesson = isReplay ? lessonNum + 1 : null;
-              overlayNextLessonBtn.textContent = `Start Lesson ${lessonNum + 1}`;
-              overlayNextLessonBtn.disabled = false;
-              overlayNextLessonBtn.classList.remove('hidden');
-            } else {
-              pendingNextTrainingLesson = null;
-              overlayNextLessonBtn.classList.add('hidden');
-            }
-          }
-
-          overlay.classList.remove('hidden');
+          renderEndOverlay({
+            isWinner,
+            title: isWinner ? (lessonNum === 3 ? 'Training Complete!' : `Lesson ${lessonNum} Done`) : 'Try Again',
+            message: isWinner ? 'Great spellcasting!' : 'Give it another shot.',
+            rewardItems,
+            noteText: isReplay ? 'Replay match: no gold reward' : 'No Sigils, chests, or match history changes',
+            showNextLesson: isWinner && lessonNum < 3,
+            nextLessonNum: isReplay ? lessonNum + 1 : null,
+            autoRedirectMs: 0
+          });
           return;
         }
 
-        if (overlayActions) overlayActions.classList.add('hidden');
-        if (overlayRedirectText) overlayRedirectText.classList.remove('hidden');
-
-        overlayMsg.textContent = isWinner ? "VICTORY! You defeated your opponent!" : "DEFEAT! You were vanquished!";
-        overlayMsg.className = isWinner ? "text-3xl font-bold text-green-400 mb-4" : "text-3xl font-bold text-red-500 mb-4";
-
-        const notes = [];
+        const rewardItems = [];
+        let noteText = '';
         if (data.isPractice) {
-          notes.push("Practice match: no rating change");
+          noteText = 'Practice match: no rating change';
         } else if (data.rewards) {
           const trophyChange = isWinner ? data.rewards.winnerChange : data.rewards.loserChange;
-          const formattedTrophies = trophyChange > 0 ? `+${trophyChange}` : `${trophyChange}`;
-          notes.push(`Sigils: ${formattedTrophies}`);
+          rewardItems.push({
+            kind: 'sigils',
+            label: 'Sigils',
+            value: trophyChange > 0 ? `+${trophyChange}` : `${trophyChange}`
+          });
           if (isWinner && data.rewards.winnerGold) {
-            notes.push(`Gold: +${data.rewards.winnerGold}`);
+            rewardItems.push({ kind: 'gold', label: 'Gold', value: `+${data.rewards.winnerGold}` });
           }
           if (isWinner && Array.isArray(data.rewards.cardCopies) && data.rewards.cardCopies.length > 0) {
-            const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
-            notes.push(`Copies: ${copiesText}`);
+            rewardItems.push({
+              kind: 'cards',
+              label: 'Cards',
+              value: data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ')
+            });
           }
           if (isWinner && data.rewards.chest && data.rewards.chest.name) {
-            notes.push(`Chest: ${data.rewards.chest.name}`);
+            rewardItems.push({ kind: 'chest', label: 'Chest', value: data.rewards.chest.name });
           }
         }
 
-        if (notes.length > 0) {
-          overlayNote.textContent = notes.join(" | ");
-          overlayNote.classList.remove('hidden');
-        } else {
-          overlayNote.textContent = "";
-          overlayNote.classList.add('hidden');
-        }
-
-        overlay.classList.remove('hidden');
-        setTimeout(() => {
-          window.location.href = '/lobby';
-        }, 4000);
+        renderEndOverlay({
+          isWinner,
+          title: isWinner ? 'VICTORY' : 'DEFEAT',
+          message: isWinner ? 'You defeated your opponent!' : 'You were vanquished!',
+          rewardItems,
+          noteText,
+          showNextLesson: false,
+          nextLessonNum: null,
+          autoRedirectMs: 5000
+        });
       });
     });
 
@@ -975,40 +1140,38 @@
       lockHandClicks();
 
       effects.enqueueAfterAnimations(() => {
-        const overlay = document.getElementById('gameOverlay');
-        const overlayMsg = document.getElementById('overlayMessage');
-        const overlayNote = document.getElementById('overlayNote');
-        overlayMsg.textContent = "Opponent disconnected! Victory is yours!";
-        overlayMsg.className = "text-3xl font-bold text-green-400 mb-4";
-
-        const notes = [];
+        const rewardItems = [];
         if (data && data.rewards) {
-          const formattedTrophies = data.rewards.winnerChange > 0 ? `+${data.rewards.winnerChange}` : `${data.rewards.winnerChange}`;
-          notes.push(`Sigils: ${formattedTrophies}`);
+          rewardItems.push({
+            kind: 'sigils',
+            label: 'Sigils',
+            value: data.rewards.winnerChange > 0 ? `+${data.rewards.winnerChange}` : `${data.rewards.winnerChange}`
+          });
           if (data.rewards.winnerGold) {
-            notes.push(`Gold: +${data.rewards.winnerGold}`);
+            rewardItems.push({ kind: 'gold', label: 'Gold', value: `+${data.rewards.winnerGold}` });
           }
           if (Array.isArray(data.rewards.cardCopies) && data.rewards.cardCopies.length > 0) {
-            const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
-            notes.push(`Copies: ${copiesText}`);
+            rewardItems.push({
+              kind: 'cards',
+              label: 'Cards',
+              value: data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ')
+            });
           }
           if (data.rewards.chest && data.rewards.chest.name) {
-            notes.push(`Chest: ${data.rewards.chest.name}`);
+            rewardItems.push({ kind: 'chest', label: 'Chest', value: data.rewards.chest.name });
           }
         }
 
-        if (notes.length > 0) {
-          overlayNote.textContent = notes.join(" | ");
-          overlayNote.classList.remove('hidden');
-        } else {
-          overlayNote.textContent = "";
-          overlayNote.classList.add('hidden');
-        }
-
-        overlay.classList.remove('hidden');
-        setTimeout(() => {
-          window.location.href = '/lobby';
-        }, 3000);
+        renderEndOverlay({
+          isWinner: true,
+          title: 'VICTORY',
+          message: 'Opponent disconnected!',
+          rewardItems,
+          noteText: '',
+          showNextLesson: false,
+          nextLessonNum: null,
+          autoRedirectMs: 4000
+        });
       });
     });
 

@@ -11,9 +11,36 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- Global Full-Screen Scenery ---------- */
+.sf-global-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #090c1c;
+}
+
+.sf-scenery {
+  display: none;
+}
+
+.sf-scenery.is-active {
+  display: inline;
+}
+
+.sf-scenery-float {
+  animation: sf-scenery-drift 6s ease-in-out infinite;
+}
+
+@keyframes sf-scenery-drift {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
 .sf-shell {
-  --dock-h: 196px;
-  --hand-h: 96px;
+  --dock-h: 178px;
+  --hand-h: 108px;
   --top-h: 56px;
 
   box-sizing: border-box;
@@ -21,20 +48,21 @@ body {
   height: 100dvh;
   max-height: 100dvh;
   width: 100%;
-  max-width: 960px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding-top: max(4px, env(safe-area-inset-top));
-  padding-right: max(4px, env(safe-area-inset-right));
-  padding-bottom: max(4px, env(safe-area-inset-bottom));
-  padding-left: max(4px, env(safe-area-inset-left));
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-right: max(6px, env(safe-area-inset-right));
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  padding-left: max(6px, env(safe-area-inset-left));
   display: grid;
   grid-template-rows: var(--top-h) minmax(0, 1fr) var(--dock-h);
   gap: 4px;
   overflow: hidden;
   position: relative;
+  z-index: 2;
 }
 
-/* ---------- Top Opponent Bar ---------- */
+/* ---------- Floating Opponent & Player Plates ---------- */
 .sf-top-bar {
   height: var(--top-h);
   min-height: var(--top-h);
@@ -42,13 +70,45 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  background: linear-gradient(180deg, #1f2833 0%, #151b24 100%);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 12px;
-  padding: 4px 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
   overflow: hidden;
+}
+
+.sf-plate {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 9999px;
+  background: rgba(11, 14, 28, 0.78);
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 340px;
+}
+
+.sf-plate-avatar {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 55%, rgba(168, 85, 247, 0.35), rgba(9, 12, 28, 0.95));
+  border: 1.5px solid var(--arena-accent, #a855f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sf-plate-avatar svg {
+  width: 112%;
+  height: 112%;
+  display: block;
 }
 
 .sf-opp-info {
@@ -56,7 +116,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .sf-opp-row {
@@ -184,16 +244,16 @@ body {
   font-weight: 800;
 }
 
-/* ---------- Middle Illustrated Battlefield (Grid: banner + stage) ---------- */
+/* ---------- Middle Open Battlefield (no box frame) ---------- */
 .sf-battlefield {
   min-height: 0;
   min-width: 0;
   position: relative;
-  border-radius: 14px;
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  overflow: hidden;
-  background: #0d1022;
-  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -575,7 +635,7 @@ body {
   opacity: 0;
 }
 
-/* ---------- Fixed-Height Bottom Player Dock ---------- */
+/* ---------- Floating Player Plate + Curved Hand Ledge ---------- */
 .sf-dock {
   height: var(--dock-h);
   min-height: var(--dock-h);
@@ -583,13 +643,110 @@ body {
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 5px;
-  background: linear-gradient(180deg, #1b222d 0%, #121720 100%);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 12px;
-  padding: 6px 6px;
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
   overflow: visible;
+}
+
+.sf-hand-ledge {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 8px 4px;
+  border-radius: 26px 26px 12px 12px;
+  background: linear-gradient(180deg, rgba(20, 26, 44, 0.86) 0%, rgba(9, 12, 24, 0.94) 100%);
+  border-top: 2px solid color-mix(in srgb, var(--arena-accent, #a855f7) 68%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 -8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.sf-hand-ledge .sf-hand {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+@media (max-width: 520px) {
+  .sf-shell {
+    --dock-h: 186px;
+  }
+  .sf-dock-top {
+    padding-right: 60px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .sf-dock-top .sf-plate {
+    max-width: 100%;
+  }
+  .sf-dock-top .sf-mana-box {
+    align-self: flex-start;
+    padding: 2px 6px;
+  }
+  .sf-hand-ledge {
+    gap: 4px;
+    padding: 7px 5px 5px;
+    border-radius: 18px 18px 10px 10px;
+  }
+  .sf-hand-ledge .sf-hand {
+    gap: 4px;
+  }
+  .sf-end-turn-wrap {
+    position: absolute;
+    top: -62px;
+    right: 2px;
+    width: 54px;
+    height: 54px;
+    z-index: 15;
+  }
+  .sf-end-turn-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 0.56rem;
+  }
+}
+
+.sf-end-turn-wrap {
+  position: relative;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sf-timer-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.sf-timer-ring-bg {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.22);
+  stroke-width: 5;
+}
+
+.sf-timer-ring-fg {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.2s ease;
+}
+
+.sf-timer-ring-fg.is-warning {
+  stroke: #ef4444;
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.85));
 }
 
 .sf-dock-top {
@@ -663,21 +820,24 @@ body {
 .sf-dock-bottom {
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 6px;
 }
 
 .sf-end-turn-btn {
-  width: 100%;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   min-height: 44px;
-  padding: 0 18px;
-  border-radius: 10px;
-  font-size: 0.92rem;
-  font-weight: 800;
+  padding: 0;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  line-height: 1.05;
+  font-weight: 900;
   letter-spacing: 0.03em;
-  border: 1px solid transparent;
+  text-transform: uppercase;
+  border: 1.5px solid transparent;
   touch-action: manipulation;
   flex: 0 0 auto;
   transition: background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
@@ -702,6 +862,138 @@ body {
   color: #9ca3af;
   cursor: not-allowed;
   opacity: 0.65;
+}
+
+/* ---------- Redesigned Victory / Defeat Screen ---------- */
+.sf-end-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(6, 8, 18, 0.84);
+  backdrop-filter: blur(8px);
+}
+
+.sf-end-backdrop.hidden {
+  display: none;
+}
+
+.sf-end-card {
+  width: min(100%, 400px);
+  padding: 22px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(28, 34, 54, 0.98) 0%, rgba(12, 15, 28, 0.99) 100%);
+  border: 2px solid #a855f7;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.sf-end-card.is-victory {
+  border-color: #fde047;
+  box-shadow: 0 0 42px rgba(253, 224, 71, 0.3), 0 22px 60px rgba(0, 0, 0, 0.85);
+}
+
+.sf-end-card.is-defeat {
+  border-color: #fb7185;
+  box-shadow: 0 0 36px rgba(244, 63, 94, 0.25), 0 22px 60px rgba(0, 0, 0, 0.85);
+}
+
+.sf-end-crest {
+  width: 68px;
+  height: 68px;
+}
+
+.sf-end-crest svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sf-end-title {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.sf-end-message {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.sf-end-message.is-win { color: #86efac; }
+.sf-end-message.is-lose { color: #fda4af; }
+
+.sf-end-rewards {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sf-end-rewards.hidden {
+  display: none;
+}
+
+.sf-reward-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.sf-reward-chip.is-gold { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+.sf-reward-chip.is-sigils { border-color: rgba(192, 132, 252, 0.55); color: #f3e8ff; }
+.sf-reward-chip.is-chest { grid-column: 1 / -1; border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+.sf-reward-chip.is-cards { grid-column: 1 / -1; border-color: rgba(74, 222, 128, 0.45); color: #dcfce7; }
+
+.sf-reward-chip-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.sf-reward-chip-val {
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.sf-end-note {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.sf-end-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sf-end-redirect {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #94a3b8;
 }
 
 /* ---------- History Slide-Over Drawer ---------- */
@@ -853,9 +1145,16 @@ body {
     gap: 10px;
   }
 
+  .sf-end-turn-wrap {
+    flex: 0 0 60px;
+    width: 60px;
+    height: 60px;
+  }
+
   .sf-end-turn-btn {
-    width: 118px;
+    width: 48px;
     height: 48px;
+    font-size: 0.6rem;
   }
 }
 
@@ -906,9 +1205,16 @@ body {
     gap: 12px;
   }
 
+  .sf-end-turn-wrap {
+    flex: 0 0 68px;
+    width: 68px;
+    height: 68px;
+  }
+
   .sf-end-turn-btn {
-    width: 132px;
-    height: 50px;
+    width: 56px;
+    height: 56px;
+    font-size: 0.68rem;
   }
 }
 
@@ -975,9 +1281,16 @@ body {
     gap: 14px;
   }
 
+  .sf-end-turn-wrap {
+    flex: 0 0 74px;
+    width: 74px;
+    height: 74px;
+  }
+
   .sf-end-turn-btn {
-    width: 140px;
-    height: 54px;
+    width: 60px;
+    height: 60px;
+    font-size: 0.7rem;
   }
 }
 
@@ -1315,8 +1628,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sf-scenery-float,
+  .sf-timer-ring-fg,
   .sf-coach-highlight {
     animation: none !important;
+    transition: none !important;
   }
   .sf-hp-fill,
   .sf-crystal,
