@@ -15,6 +15,7 @@
     <div class="bg-[#1F2833] p-8 rounded-xl border-2 border-[#A855F7] max-w-md w-full shadow-2xl">
       <h2 id="overlayTitle" class="text-3xl font-bold mb-4 text-white">Duel Ended</h2>
       <p id="overlayMessage" class="text-xl font-semibold mb-6 text-gray-200"></p>
+      <p id="overlayNote" class="hidden text-sm text-gray-300 mb-4"></p>
       <p class="text-sm text-gray-400">Redirecting to Lobby...</p>
     </div>
   </div>
@@ -218,11 +219,19 @@
     });
 
     socket.on('DUEL_ENDED', (data) => {
-      const isWinner = data.winnerId === currentUserId || data.winnerName === currentUsername;
+      const isWinner = data.winnerId === currentUserId;
       const overlay = document.getElementById('gameOverlay');
       const overlayMsg = document.getElementById('overlayMessage');
+      const overlayNote = document.getElementById('overlayNote');
       overlayMsg.textContent = isWinner ? "VICTORY! You defeated your opponent!" : "DEFEAT! You were vanquished!";
       overlayMsg.className = isWinner ? "text-3xl font-bold text-green-400 mb-4" : "text-3xl font-bold text-red-500 mb-4";
+      if (data.isPractice) {
+        overlayNote.textContent = "Practice match: no rating change";
+        overlayNote.classList.remove('hidden');
+      } else {
+        overlayNote.textContent = "";
+        overlayNote.classList.add('hidden');
+      }
       overlay.classList.remove('hidden');
       setTimeout(() => {
         window.location.href = '/lobby';

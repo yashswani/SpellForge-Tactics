@@ -27,8 +27,11 @@
         <p class="text-2xl font-semibold"><%= losses %></p>
       </div>
     </div>
-    <button id="findMatchBtn" class="bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-4 rounded transition-colors mb-4 w-full">
+    <button id="findMatchBtn" class="bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-4 rounded transition-colors mb-3 w-full">
       Find Match
+    </button>
+    <button id="practiceBtn" class="bg-[#3B82F6] hover:bg-[#2563EB] text-white font-bold py-2 px-4 rounded transition-colors mb-4 w-full">
+      Practice vs Bot
     </button>
     <div class="flex justify-between text-sm">
       <a href="/leaderboard" class="text-[#A855F7] hover:underline">Leaderboard</a>
@@ -43,16 +46,30 @@
     const currentUsername = "<%= username %>";
 
     const findMatchBtn = document.getElementById('findMatchBtn');
+    const practiceBtn = document.getElementById('practiceBtn');
+
+    function disableMatchButtons() {
+      findMatchBtn.disabled = true;
+      practiceBtn.disabled = true;
+      findMatchBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      practiceBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
 
     findMatchBtn.addEventListener('click', () => {
-      findMatchBtn.disabled = true;
+      disableMatchButtons();
       findMatchBtn.textContent = 'Searching for opponent...';
-      findMatchBtn.classList.add('opacity-50', 'cursor-not-allowed');
 
       socket.emit('JOIN_QUEUE', {
         userId: currentUserId,
         username: currentUsername
       });
+    });
+
+    practiceBtn.addEventListener('click', () => {
+      disableMatchButtons();
+      practiceBtn.textContent = 'Starting practice...';
+
+      socket.emit('JOIN_PRACTICE');
     });
 
     socket.on('DUEL_STARTED', (duelState) => {

@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { DEFAULT_DECK } = require('../game/cards');
+const { BOTS, chooseCard } = require('../game/bots');
 const {
   shuffleDeck,
   getPlayerView,
@@ -12,6 +13,32 @@ const {
 let queue = [];
 const activeDuels = Object.create(null);
 const disconnectTimers = new Map();
+const botTimers = new Map();
+
+function isBotId(id) {
+  return typeof id === 'string' && id.startsWith('bot:');
+}
+
+function clearBotTimer(roomId) {
+  if (botTimers.has(roomId)) {
+    clearTimeout(botTimers.get(roomId));
+    botTimers.delete(roomId);
+  }
+}
+
+function cleanupDuel(roomId, duel) {
+  delete activeDuels[roomId];
+  clearBotTimer(roomId);
+  if (duel) {
+    for (const id of duel.playerIds) {
+      const key = `${roomId}:${id}`;
+      if (disconnectTimers.has(key)) {
+        clearTimeout(disconnectTimers.get(key));
+        disconnectTimers.delete(key);
+      }
+    }
+  }
+}
 
 function emitState(io, duel, eventName) {
   for (const id of duel.playerIds) {
@@ -23,13 +50,10 @@ function emitState(io, duel, eventName) {
 }
 
 async function finishDuel(roomId, duel, winnerId, loserId) {
-  delete activeDuels[roomId];
-  for (const id of duel.playerIds) {
-    const key = `${roomId}:${id}`;
-    if (disconnectTimers.has(key)) {
-      clearTimeout(disconnectTimers.get(key));
-      disconnectTimers.delete(key);
-    }
+  cleanupDuel(roomId, duel);
+
+  if (duel.isPractice) {
+    return;
   }
 
   try {
@@ -48,6 +72,62 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
   } catch (err) {
     console.error('Error updating match history in DB:', err);
   }
+}
+
+function scheduleBotTurn(io, roomId, duel) {
+  clearBotTimer(roomId);
+  if (!duel || !duel.isPractice) return;
+  if (activeDuels[roomId] !== duel) return;
+  if (!isBotId(duel.turnOwner)) return;
+
+  const botId = duel.turnOwner;
+  const timer = setTimeout(async () => {
+    if (botTimers.get(roomId) === timer) {
+      botTimers.delete(roomId);
+    }
+    if (activeDuels[roomId] !== duel) return;
+    if (duel.turnOwner !== botId) return;
+
+    const cardIndex = chooseCard(duel, botId);
+    let winnerId = null;
+
+    if (cardIndex !== null) {
+      const result = playCard(duel, botId, cardIndex);
+      if (result.ok) {
+        winnerId = result.winnerId;
+      } else {
+        endTurn(duel, botId);
+      }
+    } else {
+      endTurn(duel, botId);
+    }
+
+    await emitOrFinish(io, roomId, duel, winnerId);
+  }, 900);
+
+  botTimers.set(roomId, timer);
+}
+
+async function emitOrFinish(io, roomId, duel, winnerId) {
+  if (winnerId !== null) {
+    const winner = duel.players[winnerId];
+    const loserId = duel.playerIds.find(id => id !== winnerId);
+    const loser = duel.players[loserId];
+
+    io.to(roomId).emit('DUEL_ENDED', {
+      winnerId: winner.userId,
+      winnerName: winner.username,
+      loserId: loser.userId,
+      loserName: loser.username,
+      isPractice: Boolean(duel.isPractice)
+    });
+
+    await finishDuel(roomId, duel, winner.userId, loser.userId);
+    return;
+  }
+
+  emitState(io, duel, 'STATE_UPDATED');
+  scheduleBotTurn(io, roomId, duel);
 }
 
 function initGameSockets(io) {
@@ -92,6 +172,36 @@ function initGameSockets(io) {
       }
     });
 
+    socket.on('JOIN_PRACTICE', () => {
+      const userId = socket.userId;
+      const username = socket.username;
+
+      // Remove this user from the matchmaking queue
+      queue = queue.filter(p => p.userId !== userId);
+
+      // Delete any earlier practice duel of this user and its timers
+      for (const existingRoomId in activeDuels) {
+        const existingDuel = activeDuels[existingRoomId];
+        if (existingDuel.isPractice && existingDuel.playerIds.includes(userId)) {
+          cleanupDuel(existingRoomId, existingDuel);
+        }
+      }
+
+      const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
+      const botUserId = `bot:${bot.key}`;
+      const humanPlayer = createPlayer({ userId, username, socketId: socket.id });
+      const botPlayer = createPlayer({ userId: botUserId, username: bot.username, socketId: null });
+
+      const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const duelState = createDuel(roomId, humanPlayer, botPlayer);
+      duelState.isPractice = true;
+      duelState.botKey = bot.key;
+
+      activeDuels[roomId] = duelState;
+      socket.join(roomId);
+      emitState(io, duelState, 'DUEL_STARTED');
+    });
+
     socket.on('REJOIN_ROOM', (payload) => {
       const roomId = payload && payload.roomId;
 
@@ -126,22 +236,7 @@ function initGameSockets(io) {
       const result = playCard(duel, socket.userId, cardIndex);
       if (!result.ok) return;
 
-      if (result.winnerId !== null) {
-        const winner = duel.players[result.winnerId];
-        const loserId = duel.playerIds.find(id => id !== result.winnerId);
-        const loser = duel.players[loserId];
-
-        io.to(roomId).emit('DUEL_ENDED', {
-          winnerId: winner.userId,
-          winnerName: winner.username,
-          loserId: loser.userId,
-          loserName: loser.username
-        });
-
-        await finishDuel(roomId, duel, winner.userId, loser.userId);
-      } else {
-        emitState(io, duel, 'STATE_UPDATED');
-      }
+      await emitOrFinish(io, roomId, duel, result.winnerId);
     });
 
     socket.on('END_TURN', (payload) => {
@@ -153,7 +248,7 @@ function initGameSockets(io) {
 
       if (!endTurn(duel, socket.userId)) return;
 
-      emitState(io, duel, 'STATE_UPDATED');
+      emitOrFinish(io, roomId, duel, null);
     });
 
     socket.on('disconnect', () => {
@@ -197,14 +292,7 @@ function initGameSockets(io) {
               });
               finishDuel(roomId, duel, opponentId, disconnectedUserId);
             } else {
-              delete activeDuels[roomId];
-              for (const id of duel.playerIds) {
-                const key = `${roomId}:${id}`;
-                if (disconnectTimers.has(key)) {
-                  clearTimeout(disconnectTimers.get(key));
-                  disconnectTimers.delete(key);
-                }
-              }
+              cleanupDuel(roomId, duel);
             }
           }, 5000);
           disconnectTimers.set(timerKey, timer);
