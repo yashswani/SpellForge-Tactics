@@ -3,6 +3,8 @@ const { DEFAULT_DECK, getUnlockedCards } = require('../game/cards');
 const { resolveDeck, pickBotDeck, getAverageLevel } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/progression');
+const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
+const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
 const {
   findHumanPair,
   isEligibleForBotFallback,
@@ -217,10 +219,14 @@ function startToss(io, roomId, duel) {
 }
 
 function emitState(io, duel, eventName) {
+  const arena = duel.arena || getArenaForTrophies(0);
   for (const id of duel.playerIds) {
     const player = duel.players[id];
     if (player && player.socketId) {
-      io.to(player.socketId).emit(eventName, getPlayerView(duel, id));
+      io.to(player.socketId).emit(eventName, {
+        ...getPlayerView(duel, id),
+        arena
+      });
     }
   }
 }
@@ -284,6 +290,26 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
       );
     }
 
+    let chest = null;
+    const chestSlotsResult = await client.query(
+      'SELECT slot FROM user_chests WHERE user_id = $1 FOR UPDATE',
+      [winnerId]
+    );
+    const freeSlot = findFreeSlot(chestSlotsResult.rows.map((r) => r.slot));
+    if (freeSlot !== null) {
+      const chestType = rollChestType();
+      await client.query(
+        `INSERT INTO user_chests (user_id, slot, chest_type, unlock_at)
+         VALUES ($1, $2, $3, NULL)`,
+        [winnerId, freeSlot, chestType]
+      );
+      chest = {
+        type: chestType,
+        name: CHEST_TYPES[chestType].name,
+        slot: freeSlot
+      };
+    }
+
     await client.query('COMMIT');
     inTransaction = false;
 
@@ -291,7 +317,8 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
       winnerChange,
       loserChange,
       winnerGold: WIN_GOLD,
-      cardCopies
+      cardCopies,
+      chest
     };
   } catch (err) {
     if (inTransaction && client) {
@@ -408,6 +435,7 @@ async function createHumanMatch(io, entry1, entry2) {
     const duelState = createDuel(roomId, player1, player2);
     duelState.toss.trophies[player1.userId] = p1Data.trophies;
     duelState.toss.trophies[player2.userId] = p2Data.trophies;
+    duelState.arena = getMatchArena(p1Data.trophies, p2Data.trophies);
 
     activeDuels[roomId] = duelState;
     startToss(io, roomId, duelState);
@@ -454,6 +482,7 @@ async function createRankedBotMatch(io, entry, botUser) {
     duelState.botKey = styleBot.key;
     duelState.toss.trophies[player1.userId] = humanData.trophies;
     duelState.toss.trophies[player2.userId] = botData.trophies;
+    duelState.arena = getMatchArena(humanData.trophies, botData.trophies);
 
     activeDuels[roomId] = duelState;
     botPlayersByRoom.set(roomId, new Set([botUser.id]));
@@ -643,6 +672,7 @@ function initGameSockets(io) {
         const humanTrophies = humanData.trophies;
         duelState.toss.trophies[userId] = humanTrophies;
         duelState.toss.trophies[botUserId] = humanTrophies;
+        duelState.arena = getMatchArena(humanTrophies, humanTrophies);
 
         activeDuels[roomId] = duelState;
         botPlayersByRoom.set(roomId, new Set([botUserId]));
@@ -690,7 +720,10 @@ function initGameSockets(io) {
       }
 
       socket.join(roomId);
-      socket.emit('STATE_UPDATED', getPlayerView(duel, socket.userId));
+      socket.emit('STATE_UPDATED', {
+        ...getPlayerView(duel, socket.userId),
+        arena: duel.arena || getArenaForTrophies(0)
+      });
     });
 
     socket.on('PLAY_CARD', async (payload) => {

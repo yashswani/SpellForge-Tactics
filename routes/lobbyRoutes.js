@@ -1,24 +1,50 @@
 const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
+const { getArenaProgress } = require('../game/arenas');
 
 const router = express.Router();
 
 router.get('/', authCheck, async (req, res) => {
   try {
     const { userId } = req.session;
-    const result = await pool.query('SELECT username, trophies, wins, losses, gold FROM users WHERE id = $1', [userId]);
+    const result = await pool.query(
+      'SELECT username, trophies, wins, losses, gold FROM users WHERE id = $1',
+      [userId]
+    );
     if (result.rowCount === 0) {
       return res.redirect('/login');
     }
     const user = result.rows[0];
+    const trophies = Number(user.trophies) || 0;
+    const arenaProgress = getArenaProgress(trophies);
+
+    let chests = [];
+    try {
+      const chestResult = await pool.query(
+        'SELECT id, slot, chest_type, unlock_at FROM user_chests WHERE user_id = $1 ORDER BY slot ASC',
+        [userId]
+      );
+      chests = chestResult.rows.map((row) => ({
+        id: Number(row.id),
+        slot: Number(row.slot),
+        chest_type: row.chest_type,
+        unlock_at: row.unlock_at
+      }));
+    } catch (chestErr) {
+      console.error('Lobby chests query error:', chestErr);
+    }
+
     res.render('lobby', {
       userId,
       username: user.username,
-      trophies: user.trophies,
-      wins: user.wins,
-      losses: user.losses,
-      gold: user.gold,
+      trophies,
+      wins: Number(user.wins) || 0,
+      losses: Number(user.losses) || 0,
+      gold: Number(user.gold) || 0,
+      arenaProgress,
+      chests,
+      serverNow: Date.now()
     });
   } catch (err) {
     console.error('Lobby query error:', err);

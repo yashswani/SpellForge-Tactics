@@ -32,10 +32,19 @@
             <circle cx="12" cy="12" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
             <polygon points="12,7 15,12 12,17 9,12" fill="#fef3c7"/>
           </svg>
-          <span><%= gold %></span>
+          <span id="lobbyGoldValue"><%= gold %></span>
         </div>
       </div>
     </header>
+
+    <!-- Chest Reward Modal -->
+    <div id="chestModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chestModalTitle">
+      <div class="sf-menu-panel sf-upgrade-modal">
+        <h2 id="chestModalTitle" class="sf-upgrade-modal-title">Chest Opened</h2>
+        <div id="chestModalBody" class="sf-upgrade-modal-details"></div>
+        <button id="chestModalCloseBtn" type="button" class="sf-btn sf-btn-primary">Awesome</button>
+      </div>
+    </div>
 
     <!-- Center Home Showcase -->
     <section class="sf-lobby-main" aria-label="Game home">
@@ -90,28 +99,51 @@
           <span class="sf-record-sep">|</span>
           <span class="sf-record-loss">Losses: <%= losses %></span>
         </div>
+
+        <div class="sf-arena-progress" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="Current arena">
+          <div class="sf-arena-prog-row">
+            <span class="sf-arena-name"><%= arenaProgress.current.name %></span>
+            <span class="sf-arena-goal">
+              <% if (arenaProgress.next) { %>
+                <%= arenaProgress.trophies %> / <%= arenaProgress.next.minTrophies %>
+              <% } else { %>
+                Max Arena
+              <% } %>
+            </span>
+          </div>
+          <div class="sf-arena-bar-track">
+            <div class="sf-arena-bar-fill" style="width: <%= arenaProgress.pct %>%;"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="sf-lobby-actions">
-        <div id="idleActions" class="sf-action-panel">
-          <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
-            Battle
-          </button>
-          <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
-            Practice vs Bot
-          </button>
+      <div class="sf-lobby-right">
+        <div class="sf-lobby-actions">
+          <div id="idleActions" class="sf-action-panel">
+            <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
+              Battle
+            </button>
+            <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
+              Practice vs Bot
+            </button>
+          </div>
+
+          <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
+            <div class="sf-searching-row">
+              <span class="sf-search-spinner" aria-hidden="true"></span>
+              <span class="sf-searching-text">Searching for opponent</span>
+              <span id="searchElapsed" class="sf-search-elapsed">0s</span>
+            </div>
+            <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost sf-cancel-btn">
+              Cancel
+            </button>
+          </div>
         </div>
 
-        <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
-          <div class="sf-searching-row">
-            <span class="sf-search-spinner" aria-hidden="true"></span>
-            <span class="sf-searching-text">Searching for opponent</span>
-            <span id="searchElapsed" class="sf-search-elapsed">0s</span>
-          </div>
-          <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost sf-cancel-btn">
-            Cancel
-          </button>
-        </div>
+        <section class="sf-lobby-chests" aria-label="Reward chests">
+          <div id="chestGrid" class="sf-chest-grid"></div>
+          <div id="chestStatus" class="sf-chest-status" role="status" aria-live="polite" hidden></div>
+        </section>
       </div>
     </section>
 
@@ -150,6 +182,8 @@
     </nav>
   </main>
 
+  <script id="chestData" type="application/json"><%- JSON.stringify({ chests, serverNow }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/chests.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();

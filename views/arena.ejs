@@ -62,13 +62,14 @@
 
     <!-- Middle Illustrated Battlefield -->
     <section id="battlefield" class="sf-battlefield" aria-label="Battlefield">
+      <div class="sf-battle-status" id="arenaNameBadge"></div>
       <svg class="sf-backdrop-svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
           <linearGradient id="bf_sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#090c1c"/>
-            <stop offset="45%" stop-color="#1b143b"/>
-            <stop offset="78%" stop-color="#3c1e5c"/>
-            <stop offset="100%" stop-color="#6b2d68"/>
+            <stop id="bf_sky_0" offset="0%" stop-color="#090c1c"/>
+            <stop id="bf_sky_1" offset="45%" stop-color="#1b143b"/>
+            <stop id="bf_sky_2" offset="78%" stop-color="#3c1e5c"/>
+            <stop id="bf_sky_3" offset="100%" stop-color="#6b2d68"/>
           </linearGradient>
           <radialGradient id="bf_moon" cx="50%" cy="34%" r="36%">
             <stop offset="0%" stop-color="#e9d5ff" stop-opacity="0.45"/>
@@ -76,9 +77,9 @@
             <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
           </radialGradient>
           <linearGradient id="bf_floor" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#221e3a"/>
-            <stop offset="45%" stop-color="#171728"/>
-            <stop offset="100%" stop-color="#0e101c"/>
+            <stop id="bf_floor_0" offset="0%" stop-color="#221e3a"/>
+            <stop id="bf_floor_1" offset="45%" stop-color="#171728"/>
+            <stop id="bf_floor_2" offset="100%" stop-color="#0e101c"/>
           </linearGradient>
           <radialGradient id="bf_sigil" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/>
@@ -103,7 +104,7 @@
         <path d="M0 286 L74 226 L138 258 L224 196 L306 262 L364 240 L432 268 L516 206 L608 254 L686 218 L754 252 L800 228 L800 296 L0 296 Z" fill="#18122f" opacity="0.88"/>
         <path d="M0 296 L92 252 L176 278 L272 246 L358 282 L456 248 L556 280 L654 244 L738 274 L800 256 L800 308 L0 308 Z" fill="#121024"/>
         <rect x="0" y="294" width="800" height="126" fill="url(#bf_floor)"/>
-        <line x1="0" y1="294" x2="800" y2="294" stroke="#a855f7" stroke-width="2" opacity="0.5"/>
+        <line id="bf_horizon" x1="0" y1="294" x2="800" y2="294" stroke="#a855f7" stroke-width="2" opacity="0.5"/>
         <g stroke="#64748b" stroke-width="1" opacity="0.22">
           <line x1="400" y1="294" x2="400" y2="420"/>
           <line x1="290" y1="294" x2="120" y2="420"/>
@@ -384,10 +385,38 @@
       }
     }
 
+    function applyArenaTheme(arena) {
+      if (!arena || !arena.theme) return;
+      const t = arena.theme;
+      const bf = document.getElementById('battlefield');
+      if (bf) {
+        bf.style.setProperty('--arena-accent', t.accent);
+        bf.style.borderColor = t.accent;
+      }
+      const badge = document.getElementById('arenaNameBadge');
+      if (badge) {
+        badge.textContent = arena.name || '';
+      }
+      const setStop = (id, color) => {
+        const el = document.getElementById(id);
+        if (el && color) el.setAttribute('stop-color', color);
+      };
+      setStop('bf_sky_0', t.skyTop);
+      setStop('bf_sky_1', t.skyMid);
+      setStop('bf_sky_2', t.skyGlow);
+      setStop('bf_sky_3', t.skyGlow);
+      setStop('bf_floor_0', t.floorTop);
+      setStop('bf_floor_1', t.floorBottom);
+      setStop('bf_floor_2', t.floorBottom);
+      const horizon = document.getElementById('bf_horizon');
+      if (horizon && t.line) horizon.setAttribute('stroke', t.line);
+    }
+
     function renderState(duelState) {
       if (!duelState) return;
       currentDuelState = duelState;
       sessionStorage.setItem('currentDuelState', JSON.stringify(duelState));
+      applyArenaTheme(duelState.arena);
       clearCardSelection();
 
       const isMyTurn = duelState.turnOwner === currentUserId;
@@ -711,6 +740,9 @@
             const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
             notes.push(`Copies: ${copiesText}`);
           }
+          if (isWinner && data.rewards.chest && data.rewards.chest.name) {
+            notes.push(`Chest: ${data.rewards.chest.name}`);
+          }
         }
 
         if (notes.length > 0) {
@@ -749,6 +781,9 @@
           if (Array.isArray(data.rewards.cardCopies) && data.rewards.cardCopies.length > 0) {
             const copiesText = data.rewards.cardCopies.map((c) => `${c.name} +${c.copies}`).join(', ');
             notes.push(`Copies: ${copiesText}`);
+          }
+          if (data.rewards.chest && data.rewards.chest.name) {
+            notes.push(`Chest: ${data.rewards.chest.name}`);
           }
         }
 
