@@ -11,6 +11,7 @@ const MAX_ITEM_OFFERS = 8;
 const MAX_CARD_OFFERS = 4;
 const CARD_BASE_PRICE = 200;
 const CARD_TIER_STEP_PRICE = 50;
+const DAILY_DEAL_DISCOUNT = 0.2;
 
 function getItemPrice(rarity) {
   if (typeof rarity !== 'string') return null;
@@ -28,6 +29,10 @@ function getCardTier(cardOrTrophies) {
 
 function getCardPrice(cardOrTrophies) {
   return CARD_BASE_PRICE + CARD_TIER_STEP_PRICE * getCardTier(cardOrTrophies);
+}
+
+function getDiscountedPrice(basePrice) {
+  return Math.max(1, Math.round(Number(basePrice) * (1 - DAILY_DEAL_DISCOUNT)));
 }
 
 function getUtcDayString(now = new Date()) {
@@ -110,31 +115,39 @@ function generateDailyOffers({
     !ownedItemSet.has(item.id)
   );
 
-  const items = pickDailyItems(itemPool, MAX_ITEM_OFFERS, rng).map((item) => ({
-    type: 'item',
-    id: item.id,
-    slot: item.slot,
-    name: item.name,
-    rarity: item.rarity,
-    source: item.source,
-    color: item.color,
-    price: getItemPrice(item.rarity)
-  }));
+  const items = pickDailyItems(itemPool, MAX_ITEM_OFFERS, rng).map((item) => {
+    const basePrice = getItemPrice(item.rarity);
+    return {
+      type: 'item',
+      id: item.id,
+      slot: item.slot,
+      name: item.name,
+      rarity: item.rarity,
+      source: item.source,
+      color: item.color,
+      basePrice,
+      price: getDiscountedPrice(basePrice)
+    };
+  });
 
   const cardPool = getChestEligibleUnownedCards(bestTrophies, unlockedCardIds);
   const cards = shuffleWithRng(cardPool, rng)
     .slice(0, Math.min(MAX_CARD_OFFERS, cardPool.length))
-    .map((card) => ({
-      type: 'card',
-      id: card.id,
-      name: card.name,
-      element: card.element,
-      manaCost: card.manaCost,
-      effectType: card.effectType,
-      value: card.value,
-      unlockTrophies: card.unlockTrophies,
-      price: getCardPrice(card)
-    }));
+    .map((card) => {
+      const basePrice = getCardPrice(card);
+      return {
+        type: 'card',
+        id: card.id,
+        name: card.name,
+        element: card.element,
+        manaCost: card.manaCost,
+        effectType: card.effectType,
+        value: card.value,
+        unlockTrophies: card.unlockTrophies,
+        basePrice,
+        price: getDiscountedPrice(basePrice)
+      };
+    });
 
   return { items, cards };
 }
@@ -166,11 +179,104 @@ function getCatalogItem(itemId) {
 }
 
 function getCatalogChestCard(cardId) {
-  const id = Number(cardId);
-  if (!Number.isInteger(id)) return null;
+  const id = typeof cardId === 'number'
+    ? cardId
+    : (typeof cardId === 'string' && /^\d+$/.test(cardId.trim()) ? Number(cardId.trim()) : NaN);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
   const card = ALL_CARDS.find((entry) => entry.id === id);
   if (!card || !isChestOnlyCard(card)) return null;
   return card;
+}
+
+function getCatalogPrice({ type, id, dailyOffers = null }) {
+  if (type === 'item') {
+    const entry = getCatalogItem(id);
+    if (!entry) return null;
+    const basePrice = getItemPrice(entry.rarity);
+    if (basePrice === null) return null;
+    const isDeal = Boolean(findOffer(dailyOffers, 'item', entry.id));
+    return {
+      entry,
+      basePrice,
+      price: isDeal ? getDiscountedPrice(basePrice) : basePrice,
+      isDeal
+    };
+  }
+
+  if (type === 'card') {
+    const entry = getCatalogChestCard(id);
+    if (!entry) return null;
+    const basePrice = getCardPrice(entry);
+    const isDeal = Boolean(findOffer(dailyOffers, 'card', entry.id));
+    return {
+      entry,
+      basePrice,
+      price: isDeal ? getDiscountedPrice(basePrice) : basePrice,
+      isDeal
+    };
+  }
+
+  return null;
+}
+
+function getFullCatalogEntries({
+  bestTrophies = 0,
+  ownedItemIds = [],
+  unlockedCardIds = [],
+  dailyOffers = { items: [], cards: [] }
+} = {}) {
+  const safeBest = Math.max(0, Number(bestTrophies) || 0);
+  const ownedItemSet = ownedItemIds instanceof Set
+    ? ownedItemIds
+    : new Set(Array.from(ownedItemIds || [], String));
+  const unlockedCardSet = unlockedCardIds instanceof Set
+    ? unlockedCardIds
+    : new Set(Array.from(unlockedCardIds || [], Number));
+
+  const items = getShopItems().map((item) => {
+    const basePrice = getItemPrice(item.rarity);
+    const isDeal = Boolean(findOffer(dailyOffers, 'item', item.id));
+    return {
+      type: 'item',
+      id: item.id,
+      slot: item.slot,
+      name: item.name,
+      rarity: item.rarity,
+      source: item.source,
+      color: item.color,
+      basePrice,
+      price: isDeal ? getDiscountedPrice(basePrice) : basePrice,
+      isDeal,
+      owned: ownedItemSet.has(item.id),
+      locked: false,
+      sigilsNeeded: 0
+    };
+  });
+
+  const cards = ALL_CARDS.filter(isChestOnlyCard).map((card) => {
+    const basePrice = getCardPrice(card);
+    const isDeal = Boolean(findOffer(dailyOffers, 'card', card.id));
+    const locked = card.unlockTrophies > safeBest;
+    return {
+      type: 'card',
+      id: card.id,
+      name: card.name,
+      element: card.element,
+      manaCost: card.manaCost,
+      effectType: card.effectType,
+      value: card.value,
+      unlockTrophies: card.unlockTrophies,
+      rarity: card.unlockTrophies >= 900 ? 'epic' : (card.unlockTrophies >= 500 ? 'rare' : 'common'),
+      basePrice,
+      price: isDeal ? getDiscountedPrice(basePrice) : basePrice,
+      isDeal,
+      owned: unlockedCardSet.has(card.id),
+      locked,
+      sigilsNeeded: locked ? card.unlockTrophies - safeBest : 0
+    };
+  });
+
+  return { items, cards };
 }
 
 module.exports = {
@@ -179,13 +285,17 @@ module.exports = {
   MAX_CARD_OFFERS,
   CARD_BASE_PRICE,
   CARD_TIER_STEP_PRICE,
+  DAILY_DEAL_DISCOUNT,
   getItemPrice,
   getCardTier,
   getCardPrice,
+  getDiscountedPrice,
   getUtcDayString,
   getSecondsUntilUtcReset,
   generateDailyOffers,
   findOffer,
   getCatalogItem,
-  getCatalogChestCard
+  getCatalogChestCard,
+  getCatalogPrice,
+  getFullCatalogEntries
 };

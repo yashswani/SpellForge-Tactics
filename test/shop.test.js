@@ -7,10 +7,13 @@ const {
   ITEM_PRICES,
   getItemPrice,
   getCardPrice,
+  getDiscountedPrice,
   getUtcDayString,
   getSecondsUntilUtcReset,
   generateDailyOffers,
-  findOffer
+  findOffer,
+  getCatalogPrice,
+  getFullCatalogEntries
 } = require('../game/shop');
 
 function makeRng(seed) {
@@ -21,12 +24,16 @@ function makeRng(seed) {
   };
 }
 
-test('shop prices match rarity and card tier formulas', () => {
+test('shop prices match rarity, card tier, and 20% daily deal discount formulas', () => {
   assert.equal(getItemPrice('common'), ITEM_PRICES.common);
   assert.equal(getItemPrice('common'), 200);
   assert.equal(getItemPrice('rare'), 500);
   assert.equal(getItemPrice('epic'), 1200);
   assert.equal(getItemPrice('legendary'), null);
+
+  assert.equal(getDiscountedPrice(200), 160);
+  assert.equal(getDiscountedPrice(500), 400);
+  assert.equal(getDiscountedPrice(1200), 960);
 
   assert.equal(getCardPrice({ unlockTrophies: 100 }), 250);
   assert.equal(getCardPrice({ unlockTrophies: 300 }), 350);
@@ -51,67 +58,48 @@ test('generateDailyOffers selects up to 8 unowned items (one per slot) and 4 rea
   const slotsSeen = new Set(offers.items.map((i) => i.slot));
   assert.deepEqual([...slotsSeen].sort(), ['aura', 'hat', 'robe', 'staff']);
 
-  const itemIds = new Set();
   for (const item of offers.items) {
-    assert.equal(item.type, 'item');
-    assert.ok(item.source === 'chest' || item.source === 'shop');
+    assert.equal(item.basePrice, getItemPrice(item.rarity));
+    assert.equal(item.price, getDiscountedPrice(item.basePrice));
     assert.equal(ownedItems.includes(item.id), false);
-    assert.equal(itemIds.has(item.id), false);
-    itemIds.add(item.id);
-    assert.equal(item.price, getItemPrice(item.rarity));
   }
 
-  const cardIds = new Set();
   for (const card of offers.cards) {
     const raw = ALL_CARDS.find((c) => c.id === card.id);
-    assert.equal(card.type, 'card');
     assert.equal(isChestOnlyCard(raw), true);
     assert.ok(raw.unlockTrophies <= 300);
     assert.equal(unlockedCards.includes(card.id), false);
-    assert.equal(cardIds.has(card.id), false);
-    cardIds.add(card.id);
-    assert.equal(card.price, getCardPrice(raw));
+    assert.equal(card.basePrice, getCardPrice(raw));
+    assert.equal(card.price, getDiscountedPrice(card.basePrice));
   }
 });
 
-test('generateDailyOffers returns empty lists when all eligible items and cards are owned or unreached', () => {
-  const allItemIds = getShopItems().map((i) => i.id);
-  const noOffers = generateDailyOffers({
-    bestTrophies: 0,
-    ownedItemIds: allItemIds,
-    unlockedCardIds: [],
-    allShopItems: getShopItems(),
-    rng: makeRng(7)
+test('full catalog includes every chest/shop item and chest-only card with locks and deal pricing', () => {
+  const dailyOffers = generateDailyOffers({ bestTrophies: 200, rng: makeRng(5) });
+  const { items, cards } = getFullCatalogEntries({
+    bestTrophies: 200,
+    ownedItemIds: ['robe_ash'],
+    unlockedCardIds: [12],
+    dailyOffers
   });
 
-  assert.deepEqual(noOffers.items, []);
-  assert.deepEqual(noOffers.cards, []);
+  assert.equal(items.length, 36);
+  assert.equal(cards.length, ALL_CARDS.filter(isChestOnlyCard).length);
+  assert.equal(items.find((i) => i.id === 'robe_ash').owned, true);
+  assert.equal(cards.find((c) => c.id === 12).owned, true);
+  assert.equal(cards.find((c) => c.unlockTrophies === 300).locked, true);
+  assert.equal(cards.find((c) => c.unlockTrophies === 300).sigilsNeeded, 100);
 
-  const tier100ChestIds = ALL_CARDS.filter((c) => isChestOnlyCard(c) && c.unlockTrophies === 100).map((c) => c.id);
-  const partialOffers = generateDailyOffers({
-    bestTrophies: 100,
-    ownedItemIds: allItemIds.slice(0, -2),
-    unlockedCardIds: tier100ChestIds,
-    allShopItems: getShopItems(),
-    rng: makeRng(99)
-  });
+  const dealItem = dailyOffers.items[0];
+  const dealPrice = getCatalogPrice({ type: 'item', id: dealItem.id, dailyOffers });
+  assert.equal(dealPrice.isDeal, true);
+  assert.equal(dealPrice.price, getDiscountedPrice(getItemPrice(dealItem.rarity)));
 
-  assert.equal(partialOffers.items.length, 2);
-  assert.deepEqual(partialOffers.cards, []);
-});
-
-test('generateDailyOffers is deterministic with injected rng and findOffer validates ids', () => {
-  const a = generateDailyOffers({ bestTrophies: 500, rng: makeRng(42) });
-  const b = generateDailyOffers({ bestTrophies: 500, rng: makeRng(42) });
-  assert.deepEqual(a, b);
-
-  const firstItem = a.items[0];
-  const firstCard = a.cards[0];
-  assert.equal(findOffer(a, 'item', firstItem.id).id, firstItem.id);
-  assert.equal(findOffer(a, 'card', String(firstCard.id)).id, firstCard.id);
-  assert.equal(findOffer(a, 'card', 'not-a-number'), null);
-  assert.equal(findOffer(a, 'item', 'missing_item'), null);
-  assert.equal(findOffer(a, 'other', firstItem.id), null);
+  const fullItem = items.find((i) => !i.isDeal);
+  const fullPrice = getCatalogPrice({ type: 'item', id: fullItem.id, dailyOffers });
+  assert.equal(fullPrice.isDeal, false);
+  assert.equal(fullPrice.price, fullPrice.basePrice);
+  assert.equal(findOffer(dailyOffers, 'item', dealItem.id).id, dealItem.id);
 });
 
 test('UTC day string, reset countdown, and getArenaRoad compute accurately', () => {

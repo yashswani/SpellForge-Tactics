@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Shop - SpellForge Tactics</title>
+  <title>Arcane Market - SpellForge Tactics</title>
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/menu.css">
+  <link rel="stylesheet" href="/css/shop.css">
 </head>
 <body class="sf-menu-body">
   <div id="shopConfirmModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
@@ -19,11 +20,11 @@
     </div>
   </div>
 
-  <main class="sf-menu-shell sf-shop-shell">
-    <header class="sf-lobby-top sf-deck-top">
-      <div class="sf-deck-head-left">
-        <span class="sf-deck-head-title">Shop</span>
-        <span class="sf-deck-head-user"><%= username %></span>
+  <main class="sf-menu-shell mk-shell">
+    <header class="mk-header">
+      <div class="mk-header-left">
+        <h1 class="mk-title">Arcane Market</h1>
+        <span class="mk-user"><%= username %></span>
       </div>
 
       <div class="sf-currency-group">
@@ -37,38 +38,80 @@
       </div>
     </header>
 
-    <div class="sf-shop-meta-bar">
-      <span class="sf-shop-reset-label" id="shopResetTimer">Daily offers</span>
-      <span id="shopStatus" class="sf-deck-status hidden" role="status" aria-live="polite"></span>
+    <div class="mk-workspace">
+      <!-- Fitting Room -->
+      <section id="fittingRoom" class="mk-fitting" aria-label="Preview fitting room">
+        <div class="mk-stage">
+          <div class="mk-pedestal" aria-hidden="true"></div>
+          <div id="fittingMage" class="mk-mage-mount"></div>
+          <div id="fittingCard" class="mk-card-mount" hidden></div>
+        </div>
+
+        <div class="mk-fit-info">
+          <div id="fittingBadges" class="mk-fit-badges"></div>
+          <h2 id="fittingName" class="mk-fit-name">Select an item</h2>
+          <p id="fittingMeta" class="mk-fit-meta"></p>
+          <p id="fittingRules" class="mk-fit-rules" hidden></p>
+          <div id="fittingPriceRow" class="mk-fit-price-row"></div>
+          <div class="mk-desktop-buy-wrap">
+            <button id="desktopBuyBtn" type="button" class="sf-btn sf-btn-primary mk-buy-btn">Buy</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Market Shelf -->
+      <section class="mk-shelf" aria-label="Market catalog">
+        <div class="mk-deals-banner">
+          <div class="mk-deals-head">
+            <span class="mk-deals-title">Daily Deals • 20% Off</span>
+            <span id="shopResetTimer" class="mk-deals-timer">Resets daily</span>
+          </div>
+          <div id="dailyDealsStrip" class="mk-deals-strip" aria-label="Today's discounted deals"></div>
+        </div>
+
+        <div class="mk-controls">
+          <div class="mk-tabs" role="tablist" aria-label="Market categories">
+            <button type="button" class="mk-tab is-active" data-category="ALL" role="tab" aria-selected="true">All</button>
+            <button type="button" class="mk-tab" data-category="DEALS" role="tab" aria-selected="false">Deals</button>
+            <button type="button" class="mk-tab" data-category="robe" role="tab" aria-selected="false">Robes</button>
+            <button type="button" class="mk-tab" data-category="hat" role="tab" aria-selected="false">Hats</button>
+            <button type="button" class="mk-tab" data-category="staff" role="tab" aria-selected="false">Staffs</button>
+            <button type="button" class="mk-tab" data-category="aura" role="tab" aria-selected="false">Auras</button>
+            <button type="button" class="mk-tab" data-category="card" role="tab" aria-selected="false">Cards</button>
+          </div>
+
+          <div class="mk-filters">
+            <div class="mk-rarity-filters" role="group" aria-label="Filter by rarity">
+              <button type="button" class="mk-chip is-active" data-rarity="ALL" aria-pressed="true">All</button>
+              <button type="button" class="mk-chip" data-rarity="common" aria-pressed="false">Common</button>
+              <button type="button" class="mk-chip" data-rarity="rare" aria-pressed="false">Rare</button>
+              <button type="button" class="mk-chip" data-rarity="epic" aria-pressed="false">Epic</button>
+            </div>
+
+            <label class="mk-hide-owned">
+              <input id="hideOwnedToggle" type="checkbox">
+              <span>Hide owned</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="shopStatus" class="sf-deck-status mk-status hidden" role="status" aria-live="polite"></div>
+
+        <div class="sf-sb-wrap mk-grid-wrap">
+          <div class="mk-grid-scroll" data-sf-scrollbar="static">
+            <div id="marketGrid" class="mk-grid" role="list"></div>
+          </div>
+        </div>
+      </section>
     </div>
 
-    <div class="sf-shop-tabs" role="tablist" aria-label="Shop categories">
-      <button type="button" class="sf-filter-btn is-active" data-category="ALL" role="tab" aria-selected="true">All</button>
-      <button type="button" class="sf-filter-btn" data-category="robe" role="tab" aria-selected="false">Robes</button>
-      <button type="button" class="sf-filter-btn" data-category="hat" role="tab" aria-selected="false">Hats</button>
-      <button type="button" class="sf-filter-btn" data-category="staff" role="tab" aria-selected="false">Staffs</button>
-      <button type="button" class="sf-filter-btn" data-category="aura" role="tab" aria-selected="false">Auras</button>
-      <button type="button" class="sf-filter-btn" data-category="card" role="tab" aria-selected="false">Cards</button>
-    </div>
-
-    <div class="sf-sb-wrap sf-shop-scroll-wrap">
-      <div class="sf-shop-scroll" data-sf-scrollbar="static">
-        <section id="shopItemsSection" class="sf-menu-panel sf-shop-section" aria-label="Daily avatar items">
-          <div class="sf-shop-section-head">
-            <h2 class="sf-section-heading">Avatar Items</h2>
-            <span class="sf-shop-sub">Up to 8 daily</span>
-          </div>
-          <div id="shopItemGrid" class="sf-shop-grid sf-shop-grid--items"></div>
-        </section>
-
-        <section id="shopCardsSection" class="sf-menu-panel sf-shop-section" aria-label="Daily spell cards">
-          <div class="sf-shop-section-head">
-            <h2 class="sf-section-heading">Spell Cards</h2>
-            <span class="sf-shop-sub">Up to 4 daily</span>
-          </div>
-          <div id="shopCardGrid" class="sf-shop-grid sf-shop-grid--cards"></div>
-        </section>
+    <!-- Mobile Sticky Buy Bar -->
+    <div id="stickyBuyBar" class="mk-sticky-buy">
+      <div class="mk-sticky-meta">
+        <span id="stickyBuyName" class="mk-sticky-name">Select an item</span>
+        <span id="stickyBuyPrice" class="mk-sticky-price"></span>
       </div>
+      <button id="mobileBuyBtn" type="button" class="sf-btn sf-btn-primary mk-buy-btn">Buy</button>
     </div>
 
     <nav class="sf-bottom-nav" aria-label="Main navigation">
@@ -93,7 +136,7 @@
         </svg>
         <span>Shop</span>
       </a>
-      <a href="/leaderboard" class="sf-nav-item">
+      <a href="/leaderboard" class="sf-nav-item" aria-label="Leaderboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
           <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.2)"/>
           <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
@@ -111,7 +154,7 @@
     </nav>
   </main>
 
-  <script id="shopData" type="application/json"><%- JSON.stringify({ gold, avatar, day, resetInSeconds, serverNow, itemOffers, cardOffers, emptyItemsReason, emptyCardsReason }).replace(/</g, '\\u003c') %></script>
+  <script id="shopData" type="application/json"><%- JSON.stringify({ gold, bestTrophies, avatar, day, resetInSeconds, serverNow, catalogItems, catalogCards }).replace(/</g, '\\u003c') %></script>
   <script src="/js/scrollbar.js"></script>
   <script src="/js/avatar.js"></script>
   <script src="/js/card-art.js"></script>
