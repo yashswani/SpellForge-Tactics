@@ -4,32 +4,45 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 
 ## Tech Stack
 
-- **Backend:** Node.js, Express.js, Socket.io
+- **Backend:** Node.js, Express.js (`^4.18.2`), Socket.io (`^4.7.2`)
 - **Database:** PostgreSQL (`pg` + `connect-pg-simple` session store)
 - **Auth:** `express-session`, `bcryptjs` (login by username or email)
 - **Frontend:** EJS templates, vanilla JS, inline SVG art and spell animations
+- **Testing & Dev:** Node built-in test runner (`node --test`), `nodemon`
 - **Deployment:** Render
 
 ## Features
 
+- **Accounts & sessions:** Register with username (3–50 chars, no `@`), unique email (stored lowercased), and password (8 chars min, 72 bytes max). Log in with either email or username. Sessions are stored in PostgreSQL (`session` table) with a 30-day rolling cookie (`httpOnly`, `sameSite: 'lax'`, `secure` in production).
 - **Server-authoritative combat:** All card validation, mana, shields, burn, sudden death, turn timers, Rune Clash toss, and win checks run on the server.
-- **80 elemental cards:** 20 each of Fire, Water, Earth, and Air. Ids 1–8 are always owned. In each tier of 6 (100–1,200 best sigils, `best_trophies` column), the first 3 unlock automatically and the last 3 enter the chest pool and are stored permanently as `user_cards.unlocked` once found. Losing never re-locks cards.
+- **80 elemental cards:** 20 each of Fire, Water, Earth, and Air. Ids 1–8 are always owned (`DEFAULT_DECK`). In each tier of 6 (100–1,200 best sigils, `best_trophies` column), the first 3 unlock automatically and the last 3 enter the chest/shop pool and are saved permanently as `user_cards.unlocked` once obtained. Losing never re-locks cards.
 - **Deck builder (`/deck`, Spellbook):** Two-page Spellbook with a 4×2 battle deck, average mana, mana curve, element balance, swap-on-full-deck, unsaved-change warnings, search, sort (cost/level/name), Owned & Upgradable filters, animated element scrollbar, and Lv 1–5 card upgrades.
-- **Card levels & upgrades:** Levels 1–5 add 8% of base value per level for `DAMAGE`, `HEAL`, `SHIELD`, `PIERCE`, `DRAIN`, and `BURN` (`DRAW` and `MANA` cannot be upgraded). Costs to reach Lv 2/3/4/5: 2/4/10/20 copies and 50/150/400/1000 gold.
+- **Card levels & upgrades:** Levels 1–5 add 8% of base value per level (rounded) for `DAMAGE`, `HEAL`, `SHIELD`, `PIERCE`, `DRAIN`, and `BURN` (`DRAW` and `MANA` cannot be upgraded). Costs to reach Lv 2/3/4/5: 2/4/10/20 copies and 50/150/400/1000 gold.
 - **Sigil-based matchmaking:** Pairs humans within 100 sigils, widening by 100 every 3 seconds, with a Cancel button (`LEAVE_QUEUE`).
-- **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`) with an ordinary gamer username, saved deck, and sigil-scaled card levels. These matches count as real ranked duels (sigils, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`) with no rating or database changes.
-- **Training Arena (guided tutorial):** 3 scripted lessons against `Training Dummy` (Mana & Casting; Shields & Healing; Burn, Pierce & Draw) with no Rune Clash, no turn timer, a non-blocking coach panel, and an always-visible Skip button. Completing all 3 lessons awards 100 gold exactly once (tracked via `users.training_step`); skipping or replaying awards nothing.
-- **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher sigils, then randomly.
-- **30-second turn timer:** Human turns have a 30-second countdown (red in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
+- **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`, chosen among closest sigils) with an ordinary gamer username, saved deck, and sigil-scaled card levels. Ranked bot turns take 0.9–2.5 seconds. These matches count as real ranked duels (sigils, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`, 900 ms turn delay) with no rating or database changes.
+- **Training Arena (guided tutorial):** 3 scripted lessons against `Training Dummy` (Mana & Casting; Shields & Healing; Burn, Pierce & Draw) with the player moving first, no Rune Clash, no turn timer, a 20 HP safety floor, a non-blocking coach panel, and an always-visible Skip button. Completing all 3 lessons awards 100 gold exactly once (tracked via `users.training_step`); skipping or replaying awards nothing.
+- **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher sigils, then randomly. Missing picks auto-pick randomly after 10 seconds; reveal lasts 2.5 seconds.
+- **30-second turn timer:** Human turns (outside Training) have a 30-second countdown (red warning phase in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
 - **Sudden death:** Starting at turn 40, the player starting a turn takes 5 shield-ignoring damage, increasing by 5 every 2 turns.
-- **5 sigil arenas & Arena Road (`/arena/road`):** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100), each with its own full-screen illustrated SVG scenery in combat (embers, tides, ruins, forge, stars). Matches use the arena theme of the higher-sigil player. Tap the lobby arena bar to view the Arena Road.
-- **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). New card drop chance per chest: Wooden 25%, Silver 50%, Golden 100%, Magic 100% (from eligible unowned chest-pool cards). Avatar item drop chance per chest: Wooden 15% (common), Silver 30% (common/rare), Golden 60% (rare/epic), Magic 100% (epic). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
-- **Leaderboard & player profiles:** Centred top 50 leaderboard (`/leaderboard`) with a top-three podium, rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
-- **Live spectating (`/watch`):** Logged-in players can browse live ongoing ranked matches sorted highest Sigils first and watch `/watch/:roomId` with a strict allow-listed view (names, avatars, Sigils, HP, shield, burn, mana, hand count, arena, played card animations, and winner — never hands, decks, rewards, or bot markers). Practice and training duels are never watchable. Separate Socket.io rooms, rate-limited events, and a 50-viewer cap per match.
-- **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter, 3 chest, and 6 shop-exclusive items per slot across common, rare, and epic) with live inline SVG preview, locked chest/shop previews, and server-side ownership checks. Displayed in the lobby, arena, and profile.
-- **Arcane Market (`/shop`):** Full-catalog fitting room selling all 36 chest/shop avatar items and all 36 chest-only cards for gold (cards above `best_trophies` are locked until reached). Today's saved offers appear as **Daily Deals at 20% off**; everything else is full price. Includes category tabs, rarity filters, a Hide owned toggle, and transactional row-locked purchases.
-- **Rate limiting:** In-memory limits protect login (10 failed attempts / 15m per IP + identifier, 50 per IP; cleared on successful login for that identifier), registration (5 attempts / hour per IP), and Socket.io game events (20 events / 5s per user).
-- **Battle log, custom scrollbars & VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, element-themed draggable scrollbar on the deck card list, thin static arcane scrollbars elsewhere, `prefers-reduced-motion` support, and a History drawer showing recent cards plus a 50-entry battle log.
+- **5 sigil arenas & Arena Road (`/arena/road`):** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100), each with its own full-screen illustrated SVG scenery in combat (embers, tides, ruins, forge, stars). Matches use the arena theme of the higher-sigil player. Tap the lobby arena bar to view Arena Road.
+- **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`user_chests`), with only one unlocking at a time. Opening and unlocking are validated server-side with row locks and server timestamps.
+- **Leaderboard & player profiles:** Centred top 50 leaderboard (`/leaderboard`) with a top-three podium, rank titles (`Apprentice` 0, `Adept` 200, `Spellbinder` 400, `Battlemage` 700, `Archmage` 1000, `Grand Arcane` 1200), win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, avatar, and last 20 matches.
+- **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter, 3 chest, and 6 shop-exclusive items per slot across `common`, `rare`, and `epic` — 56 total) with live inline SVG preview, locked chest/shop previews, and server-side ownership checks. Displayed in the lobby, arena, profile, and live spectating.
+- **Arcane Market (`/shop`):** Full-catalog fitting room selling all 36 chest/shop avatar items (`common` 200, `rare` 500, `epic` 1200 gold) and all 36 chest-only cards (`200 + 50 × tier` gold; cards above `best_trophies` are locked until reached). Up to 8 unowned avatar items (at least one per slot when available) and up to 4 eligible cards are featured each UTC day as **Daily Deals at 20% off** (`shop_offers`); everything else is full price. Includes category tabs, rarity filters, a Hide owned toggle, and transactional row-locked purchases.
+- **Live spectating (`/watch`, `/watch/:roomId`):** Logged-in players can browse ongoing ranked matches sorted highest sigils first and watch live in a separate Socket.io room (`spectate:<roomId>`) capped at 50 viewers per match. Spectators receive a strict allow-listed view (names, avatars, sigils, HP, shield, burn, mana, hand count, arena, sudden death damage, viewer count, revealed toss results, played card animations, timeouts, and winner) — never hands, decks, discard piles, socket IDs, rewards, gold, bot flags, or unrevealed rune picks. Practice and training duels are never listed or watchable.
+- **Rate limiting:** In-memory limits protect login (10 failed attempts / 15 min per IP + identifier, 50 / 15 min per IP; successful login clears the identifier count), registration (5 attempts / hour per IP), and Socket.io game events (20 events / 5 sec per user).
+- **Battle log, custom scrollbars & VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, element-themed draggable scrollbar on the deck card list, thin static arcane scrollbars elsewhere, `prefers-reduced-motion` support, custom SVG favicon, and a History drawer showing recent cards plus a 50-entry battle log.
+
+## Reward Chests & Drop Odds
+
+| Chest | Drop Weight | Unlock Time | Gold Range | Card Copies (Stacks) | New Card Chance | Avatar Item Chance (Rarities) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wooden | 60% | 15 min | 25–45 | 3 (2 stacks) | 25% | 15% (`common`) |
+| Silver | 25% | 1 hr | 60–100 | 6 (2 stacks) | 50% | 30% (`common`, `rare`) |
+| Golden | 12% | 3 hr | 150–240 | 12 (3 stacks) | 100% | 60% (`rare`, `epic`) |
+| Magic | 3% | 8 hr | 350–520 | 24 (4 stacks) | 100% | 100% (`epic`) |
+
+New cards come only from unowned chest-pool cards in tiers at or below `best_trophies`. Avatar items come only from unowned `chest`-source items of the chest's allowed rarities (shop-exclusive items never drop from chests). Card copies go to owned upgradable cards.
 
 ## Card Effects
 
@@ -47,8 +60,8 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 ## Game Rules
 
 - Starting HP: 100, starting mana: 1 (grows by +1 per turn up to 10), starting hand: 3 cards (hand limit 5).
-- Decks contain 8 unique unlocked cards, doubled and shuffled to 16 at match start. Empty decks reshuffle the discard pile without doubling.
-- Ranked wins award +30 sigils, 50 gold, 4 card copies (split over 2 random unlocked upgradable cards), and a reward chest if a slot is free. Ranked losses deduct up to 20 sigils (never below 0).
+- Decks contain 8 unique owned cards, doubled and shuffled to 16 at match start. Empty decks reshuffle the discard pile without doubling.
+- Ranked wins award +30 sigils, 50 gold, 4 card copies (split over 2 random owned upgradable cards), and a reward chest if one of the 4 slots is free. Ranked losses deduct up to 20 sigils (never below 0).
 - Auto-pass advances the turn if a player has no playable card (capped at 2 consecutive skips).
 - Ranked bot matches note: ranked matchmaking may pair you against computer-controlled players that use ordinary gamer usernames. Disconnecting from a ranked match (including against a ranked bot) forfeits after a 5-second grace period.
 
@@ -56,18 +69,21 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 
 ```text
 config/         PostgreSQL connection pool (db.js)
-db/             Base schema (schema.sql) and additive migrations:
-                001_progression.sql, 002_sessions.sql, 003_email.sql, 004_chests.sql
-game/           Pure game rules: cards, engine, bots, toss, deck, progression,
-                arenas, chests, matchmaking, ranking, turnTimer, botSeed
-middleware/     Express auth middleware (authCheck.js)
-public/         CSS (arena, cards, menu) and client JS (card-art, spell-effects,
-                arena-effects, toss, deck, chests, scrollbar)
-routes/         Express routes: auth, lobby, arena, deck, chests, leaderboard, player
-scripts/        Database migration (migrate.js) and ranked bot seeder (seed-bots.js)
-sockets/        Socket.io auth, matchmaking, timers, and duel lifecycle (gameSocket.js)
-test/           Unit tests run with node:test
-views/          EJS templates (splash, login, register, lobby, arena, deck, leaderboard, player)
+db/             Base schema (schema.sql) and additive migrations (001–009)
+game/           Pure game rules: arenas, avatar, bots, botSeed, cards, chests, deck,
+                engine, matchmaking, progression, ranking, shop, spectate, toss,
+                training, turnTimer
+middleware/     Express auth guard (authCheck.js) and in-memory rate limiter (rateLimit.js)
+public/         favicon.svg, CSS (arena, cards, deckbook, lobby, menu, shop, watch),
+                and client JS (arena-effects, avatar, card-art, chests, deck,
+                scrollbar, shop, spell-effects, toss, tutorial, watch)
+routes/         Express routes: arena, auth, avatar, chest, deck, leaderboard,
+                lobby, player, shop, watch
+scripts/        migrate.js, seed-bots.js, rename-bots.js
+sockets/        Socket.io auth, matchmaking, timers, spectating, and duel lifecycle (gameSocket.js)
+test/           Unit tests run with node:test (16 test files)
+views/          EJS templates: splash, login, register, lobby, arena, arenas,
+                avatar, deck, leaderboard, player, shop, watch, watchMatch
 server.js       App entry point
 ```
 
@@ -78,7 +94,7 @@ server.js       App entry point
    npm install
    ```
 2. Copy `.env.example` to `.env` and fill in your values (never commit `.env`).
-3. On a new PostgreSQL database, run the base schema:
+3. On a new PostgreSQL database, apply the base schema:
    ```bash
    psql "$DATABASE_URL" -f db/schema.sql
    ```
@@ -86,7 +102,7 @@ server.js       App entry point
    ```bash
    npm run migrate
    ```
-5. Optionally seed 40 ranked bot players (preview first without `--apply`):
+5. Seed 40 ranked bot players (preview first without `--apply`; does nothing if any `is_bot = TRUE` row already exists):
    ```bash
    npm run seed:bots
    npm run seed:bots -- --apply
@@ -100,6 +116,17 @@ server.js       App entry point
    npm test
    ```
 
+### Environment Variables
+
+All variables listed in `.env.example` and read by the server:
+
+| Variable | Description |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string (SSL enabled in `config/db.js`) |
+| `SESSION_SECRET` | Strong random secret (required when `NODE_ENV=production`) |
+| `PORT` | HTTP port (defaults to `3000`) |
+| `NODE_ENV` | `development` or `production` (`production` enables `trust proxy` and `secure` cookies) |
+
 ### npm Scripts
 
 | Script | Command | Purpose |
@@ -109,10 +136,11 @@ server.js       App entry point
 | `npm test` | `node --test` | Run unit tests in `test/` |
 | `npm run migrate` | `node scripts/migrate.js` | Run additive SQL migrations in order inside one transaction |
 | `npm run seed:bots` | `node scripts/seed-bots.js` | Preview 40 ranked bot players (pass `-- --apply` to insert) |
+| `npm run rename:bots` | `node scripts/rename-bots.js` | Preview renaming `is_bot = TRUE` users to casual handles (pass `-- --apply` to update) |
 
 ## Database Migrations
 
-Run `npm run migrate` after applying `db/schema.sql` on a fresh database. All migrations are additive and safe to re-run:
+Run `npm run migrate` after applying `db/schema.sql` on a fresh database. All migrations execute in filename order inside a single transaction and are safe to re-run:
 
 - `001_progression.sql` — adds `trophies`, `best_trophies`, `gold`, and `is_bot` to `users`, sigil-change columns to `match_history`, and creates `user_cards`.
 - `002_sessions.sql` — creates the PostgreSQL `session` table used by `connect-pg-simple` (30-day rolling sessions).
@@ -120,13 +148,20 @@ Run `npm run migrate` after applying `db/schema.sql` on a fresh database. All mi
 - `004_chests.sql` — creates `user_chests` for the 4 timed reward chest slots.
 - `005_card_unlocks.sql` — adds `user_cards.unlocked` and backfills existing users once (skipped on re-runs).
 - `006_avatar.sql` — adds nullable `users.avatar` JSONB for customized mage looks.
-- `007_items.sql` — creates `user_items` for permanently unlocked chest avatar items.
-- `008_shop.sql` — creates `shop_offers` for per-user daily UTC shop offers.
+- `007_items.sql` — creates `user_items` for permanently unlocked chest/shop avatar items.
+- `008_shop.sql` — creates `shop_offers` for per-user daily UTC shop deals.
 - `009_training.sql` — adds `users.training_step` (`0..3`) and sets existing accounts to `3` only on first run.
 
 ## Render Deployment
 
-Set these environment variables in your Render Web Service:
+Configure your Render Web Service as follows:
+
+- **Build Command:** `npm install`
+- **Start Command:** `npm start`
+- **Instances:** Run a **single instance**. Active duels, matchmaking queues, timers, spectator lists, and rate limiters live in process memory.
+- **Restarts:** Any ongoing matches and queues are lost when the server restarts. User accounts, sessions, cards, items, chests, daily deals, and match history persist in PostgreSQL.
+
+Environment variables:
 
 | Variable | Value |
 | --- | --- |
@@ -153,7 +188,6 @@ The following are planned ideas and are not yet built:
 - Clans
 
 ### Gameplay
-- Tutorial for new players
 - Draft mode
 - 2v2 battles
 - Tournaments
@@ -164,7 +198,6 @@ The following are planned ideas and are not yet built:
 - Daily quests
 - Achievements
 - Seasonal rankings
-- Card shop
 
 ### Experience
 - Sound effects and music
