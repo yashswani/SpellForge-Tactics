@@ -4,14 +4,17 @@
   if (!dataEl || !gridEl) return;
 
   const CHEST_SLOTS = 4;
-  const CHEST_META = {
-    WOODEN: { name: 'Wooden', timeLabel: '15m', body: '#8b5a2b', trim: '#d2a679', lock: '#f59e0b', glow: 'rgba(217, 119, 6, 0.25)' },
-    SILVER: { name: 'Silver', timeLabel: '1h', body: '#475569', trim: '#e2e8f0', lock: '#38bdf8', glow: 'rgba(148, 163, 184, 0.35)' },
-    GOLDEN: { name: 'Golden', timeLabel: '3h', body: '#b45309', trim: '#fde047', lock: '#facc15', glow: 'rgba(250, 204, 21, 0.4)' },
-    MAGIC: { name: 'Magic', timeLabel: '8h', body: '#6b21a8', trim: '#e9d5ff', lock: '#38bdf8', glow: 'rgba(192, 132, 252, 0.5)' }
+  const payload = JSON.parse(dataEl.textContent);
+  const chestCatalog = Array.isArray(payload.chestCatalog) ? payload.chestCatalog : [];
+  const catalogByType = new Map(chestCatalog.map((c) => [c.type, c]));
+
+  const CHEST_GLOW = {
+    WOODEN: 'rgba(217, 119, 6, 0.3)',
+    SILVER: 'rgba(148, 163, 184, 0.42)',
+    GOLDEN: 'rgba(250, 204, 21, 0.5)',
+    MAGIC: 'rgba(192, 132, 252, 0.6)'
   };
 
-  const payload = JSON.parse(dataEl.textContent);
   let chests = Array.isArray(payload.chests) ? payload.chests.slice() : [];
   let serverOffsetMs = (Number(payload.serverNow) || Date.now()) - Date.now();
   let busy = false;
@@ -23,8 +26,22 @@
   const modalCloseBtn = document.getElementById('chestModalCloseBtn');
   const statusEl = document.getElementById('chestStatus');
 
+  const infoBtn = document.getElementById('chestsInfoBtn');
+  const galleryModal = document.getElementById('chestGalleryModal');
+  const galleryGrid = document.getElementById('chestGalleryGrid');
+  const galleryCloseBtn = document.getElementById('chestGalleryCloseBtn');
+
   function getServerNow() {
     return Date.now() + serverOffsetMs;
+  }
+
+  function formatDuration(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
   }
 
   function formatRemaining(seconds) {
@@ -37,16 +54,67 @@
     return `${sec}s`;
   }
 
+  function shortName(type) {
+    const entry = catalogByType.get(type);
+    if (entry && entry.name) return entry.name.replace(/\s*Chest$/i, '');
+    return type.charAt(0) + type.slice(1).toLowerCase();
+  }
+
   function getChestSvg(type) {
-    const m = CHEST_META[type] || CHEST_META.WOODEN;
+    if (type === 'SILVER') {
+      return (
+        '<svg class="sf-chest-svg" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+          '<rect x="7" y="21" width="50" height="26" rx="4" fill="#475569" stroke="#e2e8f0" stroke-width="2.4"/>' +
+          '<path d="M7 22 Q32 5 57 22 Z" fill="#64748b" stroke="#f1f5f9" stroke-width="2.4"/>' +
+          '<rect x="17" y="18" width="5" height="29" fill="#cbd5e1"/>' +
+          '<rect x="42" y="18" width="5" height="29" fill="#cbd5e1"/>' +
+          '<circle cx="11" cy="27" r="1.6" fill="#f8fafc"/><circle cx="53" cy="27" r="1.6" fill="#f8fafc"/>' +
+          '<circle cx="11" cy="41" r="1.6" fill="#f8fafc"/><circle cx="53" cy="41" r="1.6" fill="#f8fafc"/>' +
+          '<polygon points="32,16 39,25 32,34 25,25" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>' +
+          '<polygon points="32,20 35,25 32,29 29,25" fill="#e0f2fe"/>' +
+        '</svg>'
+      );
+    }
+    if (type === 'GOLDEN') {
+      return (
+        '<svg class="sf-chest-svg" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+          '<path d="M4 22 L12 12 L18 22 Z" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>' +
+          '<path d="M60 22 L52 12 L46 22 Z" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>' +
+          '<rect x="8" y="21" width="48" height="26" rx="4" fill="#d97706" stroke="#fef08a" stroke-width="2.4"/>' +
+          '<path d="M8 22 Q32 4 56 22 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="2.4"/>' +
+          '<path d="M24 12 L28 6 L32 11 L36 6 L40 12 Z" fill="#fde047" stroke="#92400e" stroke-width="1.4"/>' +
+          '<rect x="16" y="19" width="6" height="28" fill="#fde047" opacity="0.88"/>' +
+          '<rect x="42" y="19" width="6" height="28" fill="#fde047" opacity="0.88"/>' +
+          '<rect x="26" y="19" width="12" height="14" rx="3" fill="#fef08a" stroke="#78350f" stroke-width="2"/>' +
+          '<circle cx="32" cy="26" r="3.6" fill="#e11d48"/>' +
+        '</svg>'
+      );
+    }
+    if (type === 'MAGIC') {
+      return (
+        '<svg class="sf-chest-svg" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+          '<circle cx="10" cy="11" r="2.2" fill="#67e8f9"/><circle cx="54" cy="12" r="2.4" fill="#f472b6"/><circle cx="32" cy="4" r="2.5" fill="#fde047"/>' +
+          '<polygon points="8,24 14,10 22,22" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>' +
+          '<polygon points="56,24 50,10 42,22" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>' +
+          '<rect x="9" y="21" width="46" height="26" rx="5" fill="#581c87" stroke="#e9d5ff" stroke-width="2.4"/>' +
+          '<path d="M9 22 Q32 4 55 22 Z" fill="#7e22ce" stroke="#f5d0fe" stroke-width="2.4"/>' +
+          '<path d="M18 35 H24 M40 35 H46" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<circle cx="32" cy="25" r="8.5" fill="#0f172a" stroke="#e9d5ff" stroke-width="2"/>' +
+          '<polygon points="32,18 37,25 32,32 27,25" fill="#38bdf8"/>' +
+          '<circle cx="32" cy="25" r="2.6" fill="#ffffff"/>' +
+        '</svg>'
+      );
+    }
     return (
-      '<svg class="sf-chest-svg" viewBox="0 0 48 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        `<rect x="5" y="16" width="38" height="20" rx="3" fill="${m.body}" stroke="${m.trim}" stroke-width="2"/>` +
-        `<path d="M5 17 Q24 4 43 17 Z" fill="${m.body}" stroke="${m.trim}" stroke-width="2"/>` +
-        `<rect x="13" y="14" width="4" height="22" fill="${m.trim}" opacity="0.78"/>` +
-        `<rect x="31" y="14" width="4" height="22" fill="${m.trim}" opacity="0.78"/>` +
-        `<rect x="20" y="15" width="8" height="10" rx="2" fill="${m.lock}" stroke="#0f172a" stroke-width="1.5"/>` +
-        '<circle cx="24" cy="20" r="1.5" fill="#0f172a"/>' +
+      '<svg class="sf-chest-svg" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="8" y="22" width="48" height="25" rx="3" fill="#8b5a2b" stroke="#5c3a1a" stroke-width="2.2"/>' +
+        '<path d="M8 23 Q32 7 56 23 Z" fill="#a16a38" stroke="#5c3a1a" stroke-width="2.2"/>' +
+        '<line x1="8" y1="31" x2="56" y2="31" stroke="#5c3a1a" stroke-width="1.8" opacity="0.7"/>' +
+        '<line x1="8" y1="39" x2="56" y2="39" stroke="#5c3a1a" stroke-width="1.8" opacity="0.7"/>' +
+        '<rect x="17" y="19" width="5" height="28" fill="#64748b" stroke="#334155" stroke-width="1"/>' +
+        '<rect x="42" y="19" width="5" height="28" fill="#64748b" stroke="#334155" stroke-width="1"/>' +
+        '<rect x="26" y="20" width="12" height="12" rx="2" fill="#f59e0b" stroke="#451a03" stroke-width="2"/>' +
+        '<circle cx="32" cy="26" r="2.2" fill="#451a03"/>' +
       '</svg>'
     );
   }
@@ -193,6 +261,52 @@
     if (modalEl) modalEl.classList.add('hidden');
   }
 
+  function renderGallery() {
+    if (!galleryGrid) return;
+    galleryGrid.innerHTML = '';
+    for (const c of chestCatalog) {
+      const card = document.createElement('article');
+      card.className = `lb-gallery-card is-${c.type.toLowerCase()}`;
+
+      const icon = document.createElement('div');
+      icon.className = 'lb-gallery-icon';
+      icon.innerHTML = getChestSvg(c.type);
+      card.appendChild(icon);
+
+      const name = document.createElement('h3');
+      name.className = 'lb-gallery-name';
+      name.textContent = c.name;
+      card.appendChild(name);
+
+      const stats = [
+        `Drop: ${Math.round(c.weight * 100)}%`,
+        `Unlock: ${formatDuration(c.unlockSeconds)}`,
+        `Gold: ${c.goldMin}–${c.goldMax}`,
+        `Copies: ${c.totalCopies}`,
+        `New card: ${Math.round(c.newCardChance * 100)}%`,
+        `Item: ${Math.round(c.itemChance * 100)}% (${c.itemRarities.join('/')})`
+      ];
+      for (const text of stats) {
+        const line = document.createElement('div');
+        line.className = 'lb-gallery-stat';
+        line.textContent = text;
+        card.appendChild(line);
+      }
+
+      galleryGrid.appendChild(card);
+    }
+  }
+
+  function openGallery() {
+    if (!galleryModal) return;
+    renderGallery();
+    galleryModal.classList.remove('hidden');
+  }
+
+  function closeGallery() {
+    if (galleryModal) galleryModal.classList.add('hidden');
+  }
+
   async function startUnlock(chestId) {
     if (busy) return;
     busy = true;
@@ -219,7 +333,7 @@
     }
   }
 
-  async function openChest(chestId) {
+  async function openChest(chestId, slotEl) {
     if (busy) return;
     busy = true;
     setStatus('');
@@ -233,6 +347,12 @@
       if (!res.ok || !json.ok) {
         setStatus(json.error || 'Chest is not ready yet.');
         return;
+      }
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (slotEl && !reduceMotion) {
+        slotEl.classList.remove('is-ready');
+        slotEl.classList.add('is-opening');
+        await new Promise((resolve) => setTimeout(resolve, 420));
       }
       if (json.serverNow) serverOffsetMs = json.serverNow - Date.now();
       chests = chests.filter((c) => Number(c.id) !== Number(chestId));
@@ -268,7 +388,8 @@
         continue;
       }
 
-      const meta = CHEST_META[chest.chest_type] || CHEST_META.WOODEN;
+      const meta = catalogByType.get(chest.chest_type) || { unlockSeconds: 900 };
+      const timeLabel = formatDuration(meta.unlockSeconds);
       const unlockMs = chest.unlock_at ? Date.parse(chest.unlock_at) : null;
       const remainingSec = unlockMs ? Math.max(0, Math.ceil((unlockMs - now) / 1000)) : null;
       const isReady = unlockMs !== null && remainingSec === 0;
@@ -277,7 +398,8 @@
       cell.className = `sf-chest-slot is-filled is-${chest.chest_type.toLowerCase()}`;
       if (isReady) cell.classList.add('is-ready');
       else if (isUnlocking) cell.classList.add('is-unlocking');
-      cell.style.setProperty('--chest-glow', meta.glow);
+      else cell.classList.add('is-idle');
+      cell.style.setProperty('--chest-glow', CHEST_GLOW[chest.chest_type] || CHEST_GLOW.WOODEN);
 
       const iconWrap = document.createElement('div');
       iconWrap.className = 'sf-chest-icon';
@@ -286,7 +408,7 @@
 
       const label = document.createElement('span');
       label.className = 'sf-chest-label';
-      label.textContent = meta.name;
+      label.textContent = shortName(chest.chest_type);
       cell.appendChild(label);
 
       if (isReady) {
@@ -295,7 +417,7 @@
         openBtn.className = 'sf-chest-btn is-open';
         openBtn.dataset.chestId = String(chest.id);
         openBtn.textContent = 'Open';
-        openBtn.addEventListener('click', () => openChest(chest.id));
+        openBtn.addEventListener('click', () => openChest(chest.id, cell));
         cell.appendChild(openBtn);
       } else if (isUnlocking) {
         const timer = document.createElement('span');
@@ -309,7 +431,7 @@
         startBtn.className = 'sf-chest-btn is-start';
         startBtn.dataset.chestId = String(chest.id);
         startBtn.disabled = anyUnlocking;
-        startBtn.textContent = anyUnlocking ? meta.timeLabel : `Start ${meta.timeLabel}`;
+        startBtn.textContent = anyUnlocking ? timeLabel : `Start ${timeLabel}`;
         startBtn.addEventListener('click', () => startUnlock(chest.id));
         cell.appendChild(startBtn);
       }
@@ -333,6 +455,13 @@
     if (needsRerender) render();
   }
 
+  if (infoBtn) infoBtn.addEventListener('click', openGallery);
+  if (galleryCloseBtn) galleryCloseBtn.addEventListener('click', closeGallery);
+  if (galleryModal) {
+    galleryModal.addEventListener('click', (e) => {
+      if (e.target === galleryModal) closeGallery();
+    });
+  }
   if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
   if (modalEl) {
     modalEl.addEventListener('click', (e) => {
@@ -340,11 +469,13 @@
     });
   }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modalEl && !modalEl.classList.contains('hidden')) {
-      closeModal();
+    if (e.key === 'Escape') {
+      if (modalEl && !modalEl.classList.contains('hidden')) closeModal();
+      if (galleryModal && !galleryModal.classList.contains('hidden')) closeGallery();
     }
   });
 
+  window.SpellForgeChests = { getChestSvg };
   render();
   setInterval(tickTimers, 1000);
 })();

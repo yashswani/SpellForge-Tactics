@@ -3,20 +3,81 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <title>Lobby - SpellForge Tactics</title>
   <link rel="stylesheet" href="/css/menu.css">
+  <link rel="stylesheet" href="/css/lobby.css">
 </head>
-<body class="sf-menu-body">
-  <main class="sf-menu-shell">
-    <!-- Top Player Header -->
-    <header class="sf-lobby-top">
-      <div class="sf-lobby-player">
-        <span class="sf-lobby-player-label">Wizard</span>
-        <a href="/player/<%= userId %>" class="sf-lobby-username sf-profile-link"><%= username %></a>
-      </div>
+<body class="sf-menu-body lb-scene-body" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;">
+  <!-- Full-Screen Arena-Themed Scene -->
+  <div class="lb-backdrop" aria-hidden="true">
+    <svg class="lb-backdrop-svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="lbSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="<%= arenaProgress.current.theme.skyTop %>"/>
+          <stop offset="52%" stop-color="<%= arenaProgress.current.theme.skyMid %>"/>
+          <stop offset="100%" stop-color="<%= arenaProgress.current.theme.skyGlow %>"/>
+        </linearGradient>
+        <linearGradient id="lbFloor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="<%= arenaProgress.current.theme.floorTop %>"/>
+          <stop offset="100%" stop-color="<%= arenaProgress.current.theme.floorBottom %>"/>
+        </linearGradient>
+        <radialGradient id="lbGlow" cx="50%" cy="46%" r="38%">
+          <stop offset="0%" stop-color="<%= arenaProgress.current.theme.accent %>" stop-opacity="0.38"/>
+          <stop offset="100%" stop-color="<%= arenaProgress.current.theme.accent %>" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="800" height="390" fill="url(#lbSky)"/>
+      <rect width="800" height="440" fill="url(#lbGlow)"/>
+      <circle cx="400" cy="180" r="64" fill="#ffffff" opacity="0.09"/>
+      <circle cx="400" cy="180" r="42" fill="#f8fafc" opacity="0.16"/>
+      <g fill="#f8fafc" opacity="0.58">
+        <circle cx="96" cy="58" r="1.6"/><circle cx="192" cy="96" r="1.3"/><circle cx="290" cy="44" r="1.8"/>
+        <circle cx="520" cy="52" r="1.7"/><circle cx="628" cy="108" r="1.2"/><circle cx="718" cy="64" r="1.8"/>
+        <circle cx="144" cy="176" r="1.4"/><circle cx="662" cy="184" r="1.4"/>
+      </g>
+      <path d="M0 378 L88 292 L170 338 L272 252 L352 326 L448 312 L538 258 L632 332 L724 282 L800 322 L800 400 L0 400 Z" fill="rgba(10, 12, 24, 0.55)"/>
+      <rect y="388" width="800" height="212" fill="url(#lbFloor)"/>
+      <line x1="0" y1="388" x2="800" y2="388" stroke="<%= arenaProgress.current.theme.line %>" stroke-width="2" opacity="0.62"/>
+      <g stroke="<%= arenaProgress.current.theme.accent %>" stroke-width="1" opacity="0.18">
+        <line x1="400" y1="388" x2="400" y2="600"/>
+        <line x1="280" y1="388" x2="60" y2="600"/>
+        <line x1="520" y1="388" x2="740" y2="600"/>
+        <line x1="0" y1="452" x2="800" y2="452"/>
+        <line x1="0" y1="526" x2="800" y2="526"/>
+      </g>
+      <ellipse cx="400" cy="456" rx="190" ry="38" fill="none" stroke="<%= arenaProgress.current.theme.accent %>" stroke-width="1.6" opacity="0.34"/>
+    </svg>
+  </div>
 
-      <div class="sf-currency-group">
-        <div class="sf-counter sf-counter--trophy" aria-label="Sigils">
+  <!-- Chest Reward Modal -->
+  <div id="chestModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chestModalTitle">
+    <div class="sf-menu-panel sf-upgrade-modal">
+      <h2 id="chestModalTitle" class="sf-upgrade-modal-title">Chest Opened</h2>
+      <div id="chestModalBody" class="sf-upgrade-modal-details"></div>
+      <button id="chestModalCloseBtn" type="button" class="sf-btn sf-btn-primary">Awesome</button>
+    </div>
+  </div>
+
+  <!-- Chests Info Gallery Modal -->
+  <div id="chestGalleryModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chestGalleryTitle">
+    <div class="sf-menu-panel lb-gallery-modal">
+      <h2 id="chestGalleryTitle" class="sf-upgrade-modal-title">Reward Chests</h2>
+      <div id="chestGalleryGrid" class="lb-gallery-grid"></div>
+      <button id="chestGalleryCloseBtn" type="button" class="sf-btn sf-btn-ghost">Close</button>
+    </div>
+  </div>
+
+  <main class="sf-menu-shell lb-shell">
+    <!-- Slim Top Bar -->
+    <header class="lb-topbar">
+      <a href="/player/<%= userId %>" class="lb-profile-chip" aria-label="View profile">
+        <span class="lb-profile-dot" aria-hidden="true"></span>
+        <span class="lb-username"><%= username %></span>
+      </a>
+
+      <div class="lb-currencies">
+        <div class="sf-counter sf-counter--trophy sf-counter--sm" aria-label="Sigils">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.28)"/>
             <circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>
@@ -25,7 +86,7 @@
           <span><%= trophies %></span>
         </div>
 
-        <div class="sf-counter sf-counter--gold" aria-label="Gold">
+        <div class="sf-counter sf-counter--gold sf-counter--sm" aria-label="Gold">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <circle cx="12" cy="12" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
             <polygon points="12,7 15,12 12,17 9,12" fill="#fef3c7"/>
@@ -35,88 +96,85 @@
       </div>
     </header>
 
-    <!-- Chest Reward Modal -->
-    <div id="chestModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chestModalTitle">
-      <div class="sf-menu-panel sf-upgrade-modal">
-        <h2 id="chestModalTitle" class="sf-upgrade-modal-title">Chest Opened</h2>
-        <div id="chestModalBody" class="sf-upgrade-modal-details"></div>
-        <button id="chestModalCloseBtn" type="button" class="sf-btn sf-btn-primary">Awesome</button>
+    <!-- Arena Progress Ribbon -->
+    <a href="/arena/road" class="lb-arena-ribbon" aria-label="View Arena Road">
+      <div class="lb-arena-ribbon-top">
+        <span class="lb-arena-name">Arena <%= arenaProgress.current.id %> of 5: <%= arenaProgress.current.name %></span>
+        <span class="lb-arena-goal">
+          <% if (arenaProgress.next) { %>
+            <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> to <%= arenaProgress.next.name %> ›
+          <% } else { %>
+            Highest ›
+          <% } %>
+        </span>
       </div>
-    </div>
+      <div class="lb-arena-track">
+        <div class="lb-arena-fill" style="width: <%= arenaProgress.pct %>%;"></div>
+      </div>
+    </a>
 
-    <!-- Center Home Showcase -->
-    <section class="sf-lobby-main" aria-label="Game home">
-      <div class="sf-lobby-hero">
-        <h1 class="sf-lobby-title">SpellForge Tactics</h1>
+    <!-- Centrepiece Mage & Battle Controls -->
+    <section class="lb-stage" aria-label="Game home">
+      <div class="lb-hero">
+        <h1 class="lb-title">SpellForge Tactics</h1>
 
-        <a href="/avatar" class="sf-lobby-mage-stage sf-avatar-link" aria-label="Edit avatar">
-          <div id="lobbyMageAvatar" class="sf-avatar-mount"></div>
-          <span class="sf-avatar-edit-pill">Edit</span>
+        <a href="/avatar" class="lb-pedestal-link" aria-label="Edit avatar">
+          <div class="lb-pedestal-ring" aria-hidden="true"></div>
+          <div id="lobbyMageAvatar" class="lb-mage-mount"></div>
+          <span class="lb-edit-badge">Edit</span>
         </a>
 
-        <div class="sf-record-strip" aria-label="Match record">
-          <span class="sf-record-win">Wins: <%= wins %></span>
-          <span class="sf-record-sep">|</span>
-          <span class="sf-record-loss">Losses: <%= losses %></span>
+        <div class="lb-record-pill" aria-label="Match record">
+          <span class="sf-record-win">W <%= wins %></span>
+          <span class="sf-record-sep">•</span>
+          <span class="sf-record-loss">L <%= losses %></span>
         </div>
-
-        <a href="/arena/road" class="sf-arena-progress sf-arena-link" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="View Arena Road">
-          <div class="sf-arena-prog-row">
-            <span class="sf-arena-name">Arena <%= arenaProgress.current.id %> of 5: <%= arenaProgress.current.name %></span>
-          </div>
-          <div class="sf-arena-goal">
-            <% if (arenaProgress.next) { %>
-              <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> Sigils to <%= arenaProgress.next.name %> • Road ›
-            <% } else { %>
-              Highest arena • Road ›
-            <% } %>
-          </div>
-          <div class="sf-arena-bar-track">
-            <div class="sf-arena-bar-fill" style="width: <%= arenaProgress.pct %>%;"></div>
-          </div>
-        </a>
       </div>
 
-      <div class="sf-lobby-right">
-        <div class="sf-lobby-actions">
-          <div id="idleActions" class="sf-action-panel">
+      <div class="lb-actions">
+        <div id="idleActions" class="sf-action-panel lb-idle-grid">
+          <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle lb-battle-btn">
+            Battle
+          </button>
+          <div class="lb-side-actions">
+            <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary lb-side-btn">
+              Practice
+            </button>
             <% if (trainingStep < 3) { %>
-              <button id="trainingBtn" type="button" class="sf-btn sf-btn-training">
-                Training Arena (<%= trainingStep + 1 %>/3)
+              <button id="trainingBtn" type="button" class="sf-btn lb-train-btn">
+                Training <%= trainingStep + 1 %>/3
+              </button>
+            <% } else { %>
+              <button id="replayTrainingBtn" type="button" class="lb-replay-btn">
+                Replay Training
               </button>
             <% } %>
-            <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
-              Battle
-            </button>
-            <div class="sf-secondary-actions">
-              <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
-                Practice vs Bot
-              </button>
-              <% if (trainingStep >= 3) { %>
-                <button id="replayTrainingBtn" type="button" class="sf-replay-training-link">
-                  Replay Training
-                </button>
-              <% } %>
-            </div>
-          </div>
-
-          <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
-            <div class="sf-searching-row">
-              <span class="sf-search-spinner" aria-hidden="true"></span>
-              <span class="sf-searching-text">Searching for opponent</span>
-              <span id="searchElapsed" class="sf-search-elapsed">0s</span>
-            </div>
-            <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost sf-cancel-btn">
-              Cancel
-            </button>
           </div>
         </div>
 
-        <section class="sf-lobby-chests" aria-label="Reward chests">
-          <div id="chestGrid" class="sf-chest-grid"></div>
-          <div id="chestStatus" class="sf-chest-status" role="status" aria-live="polite" hidden></div>
-        </section>
+        <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
+          <div class="sf-searching-row">
+            <span class="sf-search-spinner" aria-hidden="true"></span>
+            <span class="sf-searching-text">Searching for opponent</span>
+            <span id="searchElapsed" class="sf-search-elapsed">0s</span>
+          </div>
+          <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost sf-cancel-btn">
+            Cancel
+          </button>
+        </div>
       </div>
+    </section>
+
+    <!-- Bottom Chest Shelf -->
+    <section class="lb-chest-shelf" aria-label="Reward chests">
+      <div class="lb-chest-shelf-head">
+        <span class="lb-chest-shelf-title">Chest Shelf</span>
+        <button id="chestsInfoBtn" type="button" class="lb-chests-info-btn" aria-haspopup="dialog" aria-controls="chestGalleryModal">
+          Chests
+        </button>
+      </div>
+      <div id="chestGrid" class="sf-chest-grid"></div>
+      <div id="chestStatus" class="sf-chest-status" role="status" aria-live="polite" hidden></div>
     </section>
 
     <!-- Bottom Navigation Bar -->
@@ -171,7 +229,7 @@
       }
     })();
   </script>
-  <script id="chestData" type="application/json"><%- JSON.stringify({ chests, serverNow }).replace(/</g, '\\u003c') %></script>
+  <script id="chestData" type="application/json"><%- JSON.stringify({ chests, chestCatalog, serverNow }).replace(/</g, '\\u003c') %></script>
   <script src="/js/chests.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script>
@@ -227,7 +285,7 @@
       if (trainingBtn) trainingBtn.disabled = false;
       if (replayTrainingBtn) replayTrainingBtn.disabled = false;
       findMatchBtn.textContent = 'Battle';
-      practiceBtn.textContent = 'Practice vs Bot';
+      practiceBtn.textContent = 'Practice';
       searchingPanel.hidden = true;
       idleActions.hidden = false;
     }
@@ -235,7 +293,7 @@
     if (trainingBtn) {
       trainingBtn.addEventListener('click', () => {
         disableMatchButtons();
-        trainingBtn.textContent = 'Starting training...';
+        trainingBtn.textContent = 'Starting...';
         socket.emit('JOIN_TRAINING');
       });
     }
@@ -260,7 +318,7 @@
 
     practiceBtn.addEventListener('click', () => {
       disableMatchButtons();
-      practiceBtn.textContent = 'Starting practice...';
+      practiceBtn.textContent = 'Starting...';
       socket.emit('JOIN_PRACTICE');
     });
 

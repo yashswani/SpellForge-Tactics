@@ -102,6 +102,46 @@ test('full catalog includes every chest/shop item and chest-only card with locks
   assert.equal(findOffer(dailyOffers, 'item', dealItem.id).id, dealItem.id);
 });
 
+test('generateDailyOffers returns empty lists when all items owned and no cards reached/unowned', () => {
+  const allItemIds = getShopItems().map((i) => i.id);
+  const noOffers = generateDailyOffers({
+    bestTrophies: 0,
+    ownedItemIds: allItemIds,
+    unlockedCardIds: [],
+    allShopItems: getShopItems(),
+    rng: makeRng(7)
+  });
+
+  assert.deepEqual(noOffers.items, []);
+  assert.deepEqual(noOffers.cards, []);
+
+  const tier100ChestIds = ALL_CARDS.filter((c) => isChestOnlyCard(c) && c.unlockTrophies === 100).map((c) => c.id);
+  const partialOffers = generateDailyOffers({
+    bestTrophies: 100,
+    ownedItemIds: allItemIds.slice(0, -2),
+    unlockedCardIds: tier100ChestIds,
+    allShopItems: getShopItems(),
+    rng: makeRng(99)
+  });
+
+  assert.equal(partialOffers.items.length, 2);
+  assert.deepEqual(partialOffers.cards, []);
+});
+
+test('generateDailyOffers is deterministic with injected rng and findOffer validates ids', () => {
+  const a = generateDailyOffers({ bestTrophies: 500, rng: makeRng(42) });
+  const b = generateDailyOffers({ bestTrophies: 500, rng: makeRng(42) });
+  assert.deepEqual(a, b);
+
+  const firstItem = a.items[0];
+  const firstCard = a.cards[0];
+  assert.equal(findOffer(a, 'item', firstItem.id).id, firstItem.id);
+  assert.equal(findOffer(a, 'card', String(firstCard.id)).id, firstCard.id);
+  assert.equal(findOffer(a, 'card', 'not-a-number'), null);
+  assert.equal(findOffer(a, 'item', 'missing_item'), null);
+  assert.equal(findOffer(a, 'other', firstItem.id), null);
+});
+
 test('UTC day string, reset countdown, and getArenaRoad compute accurately', () => {
   const dt = new Date('2026-12-30T23:55:30.000Z');
   assert.equal(getUtcDayString(dt), '2026-12-30');
