@@ -422,12 +422,16 @@
       try {
         while (queue.length > 0) {
           const item = queue.shift();
-          if (item.type === 'card') {
-            await runCardPlay(item);
-          } else if (item.type === 'burn') {
-            await runBurnTick(item);
-          } else if (item.type === 'callback') {
-            await item.fn();
+          try {
+            if (item.type === 'card') {
+              await runCardPlay(item);
+            } else if (item.type === 'burn') {
+              await runBurnTick(item);
+            } else if (item.type === 'callback') {
+              await item.fn();
+            }
+          } catch (err) {
+            console.error('Animation queue error:', err);
           }
         }
       } finally {
@@ -479,6 +483,7 @@
 
   window.SpellForgeArenaEffects = {
     createController,
-    buildCardElement
+    buildCardElement,
+    getCardRulesText
   };
 })();

@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { DEFAULT_DECK } = require('../game/cards');
+const { resolveDeck, pickBotDeck } = require('../game/deck');
 const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies } = require('../game/progression');
 const {
@@ -58,21 +59,47 @@ function cleanupDuel(roomId, duel) {
   }
 }
 
-async function loadTrophies(userIds) {
+async function loadPlayerMatchData(userIds) {
   const map = {};
   for (const id of userIds) {
-    map[id] = 0;
+    map[id] = {
+      trophies: 0,
+      bestTrophies: 0,
+      deck: resolveDeck(null, 0)
+    };
   }
   try {
-    const result = await pool.query(
-      'SELECT id, trophies FROM users WHERE id = ANY($1::int[])',
+    const userResult = await pool.query(
+      'SELECT id, trophies, best_trophies FROM users WHERE id = ANY($1::int[])',
       [userIds]
     );
-    for (const row of result.rows) {
-      map[row.id] = Number(row.trophies) || 0;
+    for (const row of userResult.rows) {
+      map[row.id] = {
+        trophies: Number(row.trophies) || 0,
+        bestTrophies: Number(row.best_trophies) || 0,
+        deck: resolveDeck(null, 0)
+      };
+    }
+
+    const deckResult = await pool.query(
+      'SELECT user_id, card_id FROM user_cards WHERE user_id = ANY($1::int[]) AND in_deck = TRUE ORDER BY card_id',
+      [userIds]
+    );
+    const savedByUser = {};
+    for (const row of deckResult.rows) {
+      if (!savedByUser[row.user_id]) {
+        savedByUser[row.user_id] = [];
+      }
+      savedByUser[row.user_id].push(Number(row.card_id));
+    }
+
+    for (const id of userIds) {
+      const entry = map[id];
+      const savedIds = savedByUser[id] || null;
+      entry.deck = resolveDeck(savedIds, entry.bestTrophies);
     }
   } catch (err) {
-    console.error('Error loading trophies for toss:', err);
+    console.error('Error loading player match data:', err);
   }
   return map;
 }
@@ -335,7 +362,7 @@ function initGameSockets(io) {
         pendingUsers.add(entry2.userId);
 
         try {
-          const trophies = await loadTrophies([entry1.userId, entry2.userId]);
+          const matchData = await loadPlayerMatchData([entry1.userId, entry2.userId]);
           const s1 = io.sockets.sockets.get(entry1.socketId);
           const s2 = io.sockets.sockets.get(entry2.socketId);
 
@@ -349,12 +376,14 @@ function initGameSockets(io) {
             return;
           }
 
-          const player1 = createPlayer(entry1);
-          const player2 = createPlayer(entry2);
+          const p1Data = matchData[entry1.userId];
+          const p2Data = matchData[entry2.userId];
+          const player1 = createPlayer({ ...entry1, deck: p1Data.deck });
+          const player2 = createPlayer({ ...entry2, deck: p2Data.deck });
           const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
           const duelState = createDuel(roomId, player1, player2);
-          duelState.toss.trophies[player1.userId] = trophies[player1.userId] || 0;
-          duelState.toss.trophies[player2.userId] = trophies[player2.userId] || 0;
+          duelState.toss.trophies[player1.userId] = p1Data.trophies;
+          duelState.toss.trophies[player2.userId] = p2Data.trophies;
 
           activeDuels[roomId] = duelState;
           startToss(io, roomId, duelState);
@@ -391,23 +420,34 @@ function initGameSockets(io) {
           }
         }
 
-        const trophies = await loadTrophies([userId]);
+        const matchData = await loadPlayerMatchData([userId]);
         const currentSocket = io.sockets.sockets.get(socket.id);
         if (!currentSocket) {
           return;
         }
 
+        const humanData = matchData[userId];
         const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
         const botUserId = `bot:${bot.key}`;
-        const humanPlayer = createPlayer({ userId, username, socketId: currentSocket.id });
-        const botPlayer = createPlayer({ userId: botUserId, username: bot.username, socketId: null });
+        const humanPlayer = createPlayer({
+          userId,
+          username,
+          socketId: currentSocket.id,
+          deck: humanData.deck
+        });
+        const botPlayer = createPlayer({
+          userId: botUserId,
+          username: bot.username,
+          socketId: null,
+          deck: pickBotDeck(humanData.bestTrophies)
+        });
 
         const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const duelState = createDuel(roomId, humanPlayer, botPlayer);
         duelState.isPractice = true;
         duelState.botKey = bot.key;
 
-        const humanTrophies = trophies[userId] || 0;
+        const humanTrophies = humanData.trophies;
         duelState.toss.trophies[userId] = humanTrophies;
         duelState.toss.trophies[botUserId] = humanTrophies;
 

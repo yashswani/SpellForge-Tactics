@@ -264,6 +264,7 @@
     let duelEnded = false;
     let selectedCardIndex = null;
     let lastPointerType = 'mouse';
+    let pendingBurnPlays = [];
 
     const historyToggleBtn = document.getElementById('historyToggleBtn');
     const historyCloseBtn = document.getElementById('historyCloseBtn');
@@ -557,6 +558,14 @@
     socket.on('CARD_PLAYED', (data) => {
       if (!data || !data.card) return;
       const isMine = data.playerId === currentUserId;
+      if (String(data.card.effectType || '').toUpperCase() === 'BURN') {
+        const targetId = currentDuelState && currentDuelState.playerIds
+          ? currentDuelState.playerIds.find((id) => id !== data.playerId)
+          : null;
+        if (targetId !== null && targetId !== undefined) {
+          pendingBurnPlays.push({ targetId, damage: Number(data.card.value) || 0 });
+        }
+      }
       const ownerPanel = document.getElementById(isMine ? 'playerPanel' : 'opponentPanel');
       const targetPanel = document.getElementById(isMine ? 'opponentPanel' : 'playerPanel');
       const ownerMage = document.getElementById(isMine ? 'playerMage' : 'opponentMage');
@@ -589,34 +598,68 @@
       }
     });
 
-    function detectBurnTicks(prevState, nextState) {
+    function detectBurnTicks(prevState, nextState, burnPlays) {
       if (!prevState || !nextState) return [];
       if (prevState.phase !== 'play' || nextState.phase !== 'play') return [];
-      if (nextState.turnNumber <= prevState.turnNumber) return [];
+      const turnDelta = nextState.turnNumber - prevState.turnNumber;
+      if (turnDelta <= 0) return [];
+
+      const appliedByTarget = new Map();
+      if (Array.isArray(burnPlays)) {
+        for (const bp of burnPlays) {
+          const prevApplied = appliedByTarget.get(bp.targetId) || 0;
+          appliedByTarget.set(bp.targetId, Math.max(prevApplied, bp.damage));
+        }
+      }
 
       const ticks = [];
       for (const id of nextState.playerIds) {
         const prevP = prevState.players && prevState.players[id];
         const nextP = nextState.players && nextState.players[id];
         if (!prevP || !nextP) continue;
-        const hadBurn = Boolean(prevP.burn && prevP.burn.turnsRemaining > 0);
-        const decremented = hadBurn && (!nextP.burn || nextP.burn.turnsRemaining < prevP.burn.turnsRemaining);
-        const startedAndTicked = !hadBurn && Boolean(nextP.burn && nextP.burn.turnsRemaining === 2);
-        if (!decremented && !startedAndTicked) continue;
+
+        const starts = nextState.turnOwner === id
+          ? Math.floor((turnDelta + 1) / 2)
+          : Math.floor(turnDelta / 2);
+        if (starts <= 0) continue;
+
+        let effectiveBurn = prevP.burn
+          ? { damage: prevP.burn.damage, turnsRemaining: prevP.burn.turnsRemaining }
+          : null;
+        if (appliedByTarget.has(id)) {
+          const prevDmg = effectiveBurn ? effectiveBurn.damage : 0;
+          effectiveBurn = {
+            damage: Math.max(prevDmg, appliedByTarget.get(id)),
+            turnsRemaining: 3
+          };
+        }
+
+        if (!effectiveBurn || effectiveBurn.turnsRemaining <= 0) continue;
+
+        let tickCount = 0;
+        if (!nextP.burn) {
+          tickCount = Math.min(effectiveBurn.turnsRemaining, starts);
+        } else if (effectiveBurn.turnsRemaining > nextP.burn.turnsRemaining) {
+          tickCount = Math.min(effectiveBurn.turnsRemaining - nextP.burn.turnsRemaining, starts);
+        }
 
         const isMine = id === currentUserId;
-        ticks.push({
-          targetMage: document.getElementById(isMine ? 'playerMage' : 'opponentMage'),
-          targetPanel: document.getElementById(isMine ? 'playerPanel' : 'opponentPanel'),
-          damage: hadBurn ? prevP.burn.damage : nextP.burn.damage
-        });
+        for (let i = 0; i < tickCount; i++) {
+          ticks.push({
+            targetMage: document.getElementById(isMine ? 'playerMage' : 'opponentMage'),
+            targetPanel: document.getElementById(isMine ? 'playerPanel' : 'opponentPanel'),
+            damage: effectiveBurn.damage
+          });
+        }
       }
       return ticks;
     }
 
     socket.on('STATE_UPDATED', (duelState) => {
+      const burnPlaysForState = pendingBurnPlays;
+      pendingBurnPlays = [];
       effects.enqueueAfterAnimations(async () => {
-        const ticks = detectBurnTicks(currentDuelState, duelState);
+        const ticks = detectBurnTicks(currentDuelState, duelState, burnPlaysForState);
         for (const tick of ticks) {
           await effects.playBurnTick(tick);
         }

@@ -11,6 +11,7 @@ const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const lobbyRoutes = require('./routes/lobbyRoutes');
 const arenaRoutes = require('./routes/arenaRoutes');
+const deckRoutes = require('./routes/deckRoutes');
 const leaderboardRoutes = require('./routes/leaderboardRoutes');
 const { initGameSockets } = require('./sockets/gameSocket');
 
@@ -28,8 +29,9 @@ if (isProduction) {
 const server = http.createServer(app);
 const io = new Server(server);
 
-// Body parser for form data
+// Body parsers for form and JSON data
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
 
 // View engine
 app.set('view engine', 'ejs');
@@ -67,6 +69,9 @@ app.use('/lobby', lobbyRoutes);
 
 // Mount arena routes
 app.use('/arena', arenaRoutes);
+
+// Mount deck routes
+app.use('/deck', deckRoutes);
 
 // Mount leaderboard routes
 app.use('/leaderboard', leaderboardRoutes);

@@ -456,8 +456,8 @@ body.sf-menu-body {
 .sf-bottom-nav {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
   background: linear-gradient(180deg, rgba(27, 34, 45, 0.96) 0%, rgba(15, 20, 29, 0.98) 100%);
   border: 1.5px solid rgba(148, 163, 184, 0.28);
   border-radius: 14px;
@@ -794,6 +794,325 @@ body.sf-menu-body {
 
   .sf-lb-panel {
     padding: 18px 22px;
+  }
+}
+
+/* ---------- Deck Builder ---------- */
+.sf-deck-shell {
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.sf-deck-panel {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-deck-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-deck-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 58px;
+}
+
+.sf-deck-stat-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.sf-deck-stat-value {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sf-deck-save-form {
+  margin-left: auto;
+}
+
+.sf-deck-save-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+}
+
+.sf-deck-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sf-deck-slot {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 5 / 7;
+  max-height: 78px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sf-deck-slot.is-empty {
+  border: 1.5px dashed rgba(148, 163, 184, 0.35);
+  background: rgba(11, 14, 24, 0.55);
+}
+
+.sf-deck-slot-num {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.sf-deck-slot-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.sf-deck-slot-btn:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.sf-card--deck-slot {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  padding: 2px;
+  border-width: 1.5px;
+  border-radius: 7px;
+}
+
+.sf-card--deck-slot .sf-card-mana {
+  width: 14px;
+  height: 14px;
+  top: 2px;
+  left: 2px;
+  font-size: 0.5rem;
+  border-width: 1px;
+}
+
+.sf-card--deck-slot .sf-card-name {
+  margin-left: 11px;
+  margin-bottom: 1px;
+  font-size: 0.42rem;
+  min-height: 2em;
+  padding: 1px 2px;
+}
+
+.sf-card--deck-slot .sf-card-meta {
+  display: none;
+}
+
+.sf-card--deck-slot .sf-card-footer {
+  margin-top: 1px;
+  padding: 1px 2px;
+}
+
+.sf-card--deck-slot .sf-card-value {
+  font-size: 0.72rem;
+}
+
+.sf-card--deck-slot .sf-card-effect-icon {
+  width: 9px;
+  height: 9px;
+}
+
+.sf-deck-status {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.sf-deck-status.hidden {
+  display: none;
+}
+
+.sf-deck-status.is-error {
+  background: rgba(159, 18, 57, 0.42);
+  border: 1px solid #fb7185;
+  color: #ffe4e6;
+}
+
+.sf-deck-status.is-success {
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid #4ade80;
+  color: #dcfce7;
+}
+
+.sf-collection-panel {
+  flex: 1 0 auto;
+  min-height: 360px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+}
+
+.sf-filter-bar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sf-filter-btn {
+  min-height: 36px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sf-filter-btn.is-active {
+  background: rgba(147, 51, 234, 0.5);
+  border-color: #d8b4fe;
+  color: #ffffff;
+}
+
+.sf-filter-btn:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 1px;
+}
+
+.sf-card-pool {
+  flex: 1 0 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 2px 6px;
+  align-content: start;
+}
+
+.sf-pool-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  background: rgba(11, 14, 24, 0.78);
+  color: #f1f5f9;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+  min-width: 0;
+}
+
+.sf-pool-item.is-selected {
+  border-color: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+  background: rgba(20, 42, 28, 0.72);
+}
+
+.sf-pool-item.is-locked {
+  border-color: rgba(100, 116, 139, 0.35);
+  background: rgba(15, 20, 30, 0.86);
+}
+
+.sf-pool-item:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 1px;
+}
+
+.sf-card--pool {
+  width: 100%;
+  max-width: 112px;
+}
+
+.sf-pool-rules {
+  font-size: 0.64rem;
+  line-height: 1.2;
+  color: #cbd5e1;
+  font-weight: 700;
+  min-height: 2.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sf-pool-lock {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(71, 85, 105, 0.65);
+  border: 1px solid rgba(203, 213, 225, 0.35);
+  color: #fde68a;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.sf-pool-selected-tag {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(22, 163, 74, 0.32);
+  border: 1px solid #4ade80;
+  color: #dcfce7;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+@media (min-width: 640px) {
+  .sf-deck-shell {
+    overflow: hidden;
+  }
+
+  .sf-collection-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sf-card-pool {
+    flex: 1 1 0;
+    overflow-y: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sf-deck-slots {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .sf-deck-slot {
+    max-height: 112px;
   }
 }
 

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Deck Builder - SpellForge Tactics</title>
+  <link rel="stylesheet" href="/css/cards.css">
+  <link rel="stylesheet" href="/css/menu.css">
+</head>
+<body class="sf-menu-body">
+  <main class="sf-menu-shell sf-deck-shell">
+    <!-- Top Header -->
+    <header class="sf-lobby-top sf-deck-top">
+      <div class="sf-lobby-player">
+        <span class="sf-lobby-player-label">Deck Builder</span>
+        <span class="sf-lobby-username"><%= username %></span>
+      </div>
+
+      <div class="sf-currency-group">
+        <div class="sf-counter sf-counter--trophy" aria-label="Best trophies">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+            <path d="M6 6H3v2a3 3 0 0 0 3 3"/>
+            <path d="M18 6h3v2a3 3 0 0 1-3 3"/>
+            <path d="M12 15v4"/>
+            <path d="M8 20h8"/>
+          </svg>
+          <span>Best <%= bestTrophies %></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Active Deck Panel -->
+    <section class="sf-menu-panel sf-deck-panel" aria-label="Selected deck">
+      <div class="sf-deck-summary">
+        <div class="sf-deck-stat">
+          <span class="sf-deck-stat-label">Cards</span>
+          <span id="deckCount" class="sf-deck-stat-value"><%= selectedIds.length %> / 8</span>
+        </div>
+        <div class="sf-deck-stat">
+          <span class="sf-deck-stat-label">Avg Mana</span>
+          <span id="deckAvgMana" class="sf-deck-stat-value"><%= avgMana.toFixed(1) %></span>
+        </div>
+        <form id="deckForm" method="POST" action="/deck" class="sf-deck-save-form">
+          <input id="deckCardIdsInput" type="hidden" name="cardIds" value="<%= selectedIds.join(',') %>">
+          <button id="saveDeckBtn" type="submit" class="sf-btn sf-btn-primary sf-deck-save-btn">
+            Save Deck
+          </button>
+        </form>
+      </div>
+
+      <div id="deckSlots" class="sf-deck-slots" aria-label="8 deck slots"></div>
+
+      <% if (error) { %>
+        <div id="deckStatus" class="sf-deck-status is-error" role="status" aria-live="polite"><%= error %></div>
+      <% } else if (saved) { %>
+        <div id="deckStatus" class="sf-deck-status is-success" role="status" aria-live="polite">Deck saved!</div>
+      <% } else { %>
+        <div id="deckStatus" class="sf-deck-status hidden" role="status" aria-live="polite"></div>
+      <% } %>
+    </section>
+
+    <!-- Filters + Card Collection -->
+    <section class="sf-menu-panel sf-collection-panel" aria-label="All 80 cards">
+      <div class="sf-filter-bar" role="group" aria-label="Filter cards by element">
+        <button type="button" class="sf-filter-btn is-active" data-element="ALL" aria-pressed="true">All</button>
+        <button type="button" class="sf-filter-btn" data-element="FIRE" aria-pressed="false">Fire</button>
+        <button type="button" class="sf-filter-btn" data-element="WATER" aria-pressed="false">Water</button>
+        <button type="button" class="sf-filter-btn" data-element="EARTH" aria-pressed="false">Earth</button>
+        <button type="button" class="sf-filter-btn" data-element="AIR" aria-pressed="false">Air</button>
+      </div>
+
+      <div id="cardPool" class="sf-card-pool"></div>
+    </section>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="sf-bottom-nav" aria-label="Main navigation">
+      <a href="/lobby" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"/>
+          <path d="M5 9.5V20h14V9.5"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/deck" class="sf-nav-item is-active" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="6" width="11" height="14" rx="2"/>
+          <path d="M9 6V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>
+        </svg>
+        <span>Deck</span>
+      </a>
+      <a href="/leaderboard" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+          <path d="M12 15v5"/>
+          <path d="M8 20h8"/>
+        </svg>
+        <span>Leaderboard</span>
+      </a>
+      <a href="/logout" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Logout</span>
+      </a>
+    </nav>
+  </main>
+
+  <script id="deckData" type="application/json"><%- JSON.stringify({ allCards, selectedIds, bestTrophies }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/card-art.js"></script>
+  <script src="/js/arena-effects.js"></script>
+  <script src="/js/deck.js"></script>
+</body>
+</html>
