@@ -1,0 +1,709 @@
+html,
+body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #0B0C10;
+  color: #E5E5E5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sf-shell {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-right: max(8px, env(safe-area-inset-right));
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  padding-left: max(8px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ---------- Top Opponent Bar ---------- */
+.sf-top-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(180deg, #1f2833 0%, #151b24 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 6px 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.sf-opp-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sf-opp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sf-player-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-shield-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  background: rgba(2, 132, 199, 0.22);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  border-radius: 9999px;
+  padding: 0 7px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.sf-shield-badge:empty {
+  display: none;
+}
+
+.sf-hp-track {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  border-radius: 9999px;
+  background: #0b0e14;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.sf-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e11d48 0%, #ff2e63 60%, #fb7185 100%);
+  transition: width 0.28s ease;
+}
+
+.sf-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.sf-top-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-history-btn {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  background: rgba(88, 28, 135, 0.42);
+  color: #f3e8ff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.sf-history-btn:hover,
+.sf-history-btn:focus-visible {
+  background: rgba(126, 34, 206, 0.65);
+  border-color: #d8b4fe;
+  outline: none;
+}
+
+.sf-history-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #a855f7;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+/* ---------- Middle Illustrated Battlefield ---------- */
+.sf-battlefield {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  overflow: hidden;
+  background: #0d1022;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sf-backdrop-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sf-turn-banner {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 12px 4px;
+  margin: 6px auto 0;
+  max-width: min(92%, 420px);
+  border-radius: 12px;
+  background: rgba(11, 12, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.sf-turn-text {
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+}
+
+.sf-battle-status {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #cbd5e1;
+  margin-top: 1px;
+}
+
+.sf-mages {
+  position: relative;
+  z-index: 4;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 4% 4%;
+  pointer-events: none;
+}
+
+.sf-mage-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: clamp(82px, 34vh, 218px);
+  max-height: 92%;
+  aspect-ratio: 1 / 1.05;
+  transform-origin: center bottom;
+}
+
+.sf-mage-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.sf-mage-slot.is-casting-right {
+  animation: sf-cast-right 0.34s ease-out;
+}
+
+.sf-mage-slot.is-casting-left {
+  animation: sf-cast-left 0.34s ease-out;
+}
+
+.sf-mage-slot.is-hit {
+  animation: sf-mage-hit 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.sf-mage-slot.is-healing .sf-mage-aura {
+  background: radial-gradient(circle at 50% 72%, rgba(74, 222, 128, 0.58), rgba(16, 185, 129, 0.18) 55%, transparent 78%);
+  border: 2px solid rgba(110, 231, 183, 0.85);
+  box-shadow: 0 0 24px rgba(74, 222, 128, 0.7);
+  animation: sf-mage-heal-rise 0.65s ease-out forwards;
+}
+
+.sf-mage-slot.is-shielding .sf-mage-aura {
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.4) 72%, rgba(186, 230, 253, 0.68) 100%);
+  border: 2.5px solid #7dd3fc;
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.75), inset 0 0 18px rgba(56, 189, 248, 0.4);
+  border-radius: 50%;
+  animation: sf-mage-shield-expand 0.62s ease-out forwards;
+}
+
+.sf-mage-aura {
+  position: absolute;
+  inset: -6%;
+  border-radius: 18px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@keyframes sf-cast-right {
+  0% { transform: translateX(0) scale(1); }
+  40% { transform: translateX(18px) scale(1.06); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes sf-cast-left {
+  0% { transform: translateX(0) scale(1); }
+  40% { transform: translateX(-18px) scale(1.06); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes sf-mage-hit {
+  0% { transform: translateX(0); filter: brightness(1); }
+  20% { transform: translateX(-8px); filter: brightness(1.8) saturate(1.4); }
+  40% { transform: translateX(8px); filter: brightness(1.3); }
+  60% { transform: translateX(-6px); filter: brightness(1.6); }
+  80% { transform: translateX(5px); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+
+@keyframes sf-mage-heal-rise {
+  0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+  35% { opacity: 1; transform: translateY(0) scale(1.02); }
+  100% { opacity: 0; transform: translateY(-20px) scale(1.08); }
+}
+
+@keyframes sf-mage-shield-expand {
+  0% { opacity: 0.95; transform: scale(0.75); }
+  55% { opacity: 0.9; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.18); }
+}
+
+/* ---------- Non-Shifting Reveal & Preview Overlays ---------- */
+.sf-reveal-overlay,
+.sf-preview-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+  padding: 8px;
+}
+
+.sf-preview-overlay {
+  z-index: 25;
+}
+
+.sf-reveal-overlay.is-fading {
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+.sf-reveal-overlay:empty,
+.sf-preview-overlay:empty {
+  display: none;
+}
+
+.sf-preview-hint {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(11, 12, 20, 0.85);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- Bottom Player Dock ---------- */
+.sf-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: linear-gradient(180deg, #1b222d 0%, #121720 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 6px 8px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.sf-dock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-player-vitals {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sf-player-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sf-mana-box {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  border-radius: 9999px;
+  padding: 3px 8px;
+}
+
+.sf-mana-crystals {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sf-crystal {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  border: 1px solid rgba(147, 197, 253, 0.55);
+  background: rgba(15, 23, 42, 0.9);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.sf-crystal.is-filled {
+  background: linear-gradient(145deg, #bae6fd 0%, #38bdf8 50%, #2563eb 100%);
+  border-color: #e0f2fe;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+}
+
+.sf-crystal.is-spent {
+  background: rgba(37, 99, 235, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.sf-mana-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #dbeafe;
+  white-space: nowrap;
+}
+
+.sf-dock-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.sf-end-turn-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border: 1px solid transparent;
+  touch-action: manipulation;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.sf-end-turn-btn.is-active {
+  background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+  border-color: #d8b4fe;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.48);
+}
+
+.sf-end-turn-btn.is-active:hover,
+.sf-end-turn-btn.is-active:focus-visible {
+  background: linear-gradient(180deg, #b86eff 0%, #9333ea 100%);
+  outline: none;
+}
+
+.sf-end-turn-btn.is-disabled {
+  background: #374151;
+  color: #9ca3af;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* ---------- History Slide-Over Drawer ---------- */
+.sf-history-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 41;
+  touch-action: manipulation;
+}
+
+.sf-history-drawer {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  width: min(320px, calc(100vw - 20px));
+  max-height: calc(100dvh - 28px);
+  background: #161c26;
+  border: 1.5px solid #a855f7;
+  border-radius: 14px;
+  padding: 12px;
+  z-index: 42;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sf-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-history-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.sf-history-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(31, 40, 51, 0.9);
+  color: #f8fafc;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sf-history-empty {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  text-align: center;
+  padding: 12px 0;
+}
+
+/* ---------- Small Portrait Phones (360x640) ---------- */
+@media (max-width: 420px) {
+  .sf-top-bar {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .sf-player-name {
+    font-size: 0.82rem;
+  }
+
+  .sf-top-right {
+    gap: 5px;
+  }
+
+  .sf-history-btn {
+    min-width: 44px;
+    padding: 0 7px;
+    font-size: 0.65rem;
+    gap: 3px;
+  }
+
+  .sf-crystal {
+    width: 6.5px;
+    height: 6.5px;
+  }
+
+  .sf-mana-crystals {
+    gap: 2.5px;
+  }
+
+  .sf-mana-box {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  .sf-mana-label {
+    font-size: 0.64rem;
+  }
+
+  .sf-dock {
+    padding: 6px 6px;
+    gap: 5px;
+  }
+}
+
+/* ---------- Landscape Mobile (844x390) ---------- */
+@media (max-height: 460px) and (orientation: landscape) {
+  .sf-shell {
+    gap: 4px;
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+
+  .sf-top-bar {
+    padding: 4px 10px;
+  }
+
+  .sf-hp-track {
+    height: 14px;
+  }
+
+  .sf-turn-banner {
+    flex-direction: row;
+    gap: 10px;
+    padding: 3px 10px;
+    margin-top: 4px;
+  }
+
+  .sf-turn-text {
+    font-size: 0.78rem;
+  }
+
+  .sf-battle-status {
+    font-size: 0.68rem;
+    margin-top: 0;
+  }
+
+  .sf-mage-slot {
+    height: min(86%, 126px);
+  }
+
+  .sf-dock {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .sf-dock-bottom {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sf-end-turn-btn {
+    width: auto;
+    min-width: 112px;
+    min-height: 44px;
+    align-self: stretch;
+  }
+}
+
+/* ---------- Desktop / Tablet (>= 768px & tall enough) ---------- */
+@media (min-width: 768px) and (min-height: 520px) {
+  .sf-shell {
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .sf-top-bar {
+    padding: 10px 14px;
+  }
+
+  .sf-hp-track {
+    height: 20px;
+  }
+
+  .sf-hp-text {
+    font-size: 0.75rem;
+  }
+
+  .sf-player-name {
+    font-size: 1.05rem;
+  }
+
+  .sf-turn-text {
+    font-size: 1.15rem;
+  }
+
+  .sf-battle-status {
+    font-size: 0.82rem;
+  }
+
+  .sf-dock {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .sf-crystal {
+    width: 11px;
+    height: 11px;
+  }
+
+  .sf-mana-crystals {
+    gap: 4px;
+  }
+
+  .sf-dock-bottom {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .sf-end-turn-btn {
+    width: auto;
+    min-width: 132px;
+    min-height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-hp-fill,
+  .sf-crystal,
+  .sf-reveal-overlay.is-fading,
+  .sf-mage-slot.is-casting-right,
+  .sf-mage-slot.is-casting-left,
+  .sf-mage-slot.is-hit,
+  .sf-mage-slot.is-healing .sf-mage-aura,
+  .sf-mage-slot.is-shielding .sf-mage-aura {
+    transition: none !important;
+    animation: none !important;
+  }
+}

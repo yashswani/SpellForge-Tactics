@@ -74,8 +74,8 @@
     const recent = [];
     let processing = false;
 
-    function getPanelCenter(panel) {
-      const rect = panel.getBoundingClientRect();
+    function getCenter(el) {
+      const rect = el.getBoundingClientRect();
       return {
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2
@@ -85,6 +85,20 @@
     function renderRecent() {
       const strip = refs.recentPlayed;
       strip.innerHTML = '';
+
+      if (refs.historyCount) {
+        refs.historyCount.textContent = String(recent.length);
+      }
+
+      if (recent.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'sf-history-empty';
+        empty.style.gridColumn = '1 / -1';
+        empty.textContent = 'No cards played yet.';
+        strip.appendChild(empty);
+        return;
+      }
+
       for (const entry of recent) {
         const wrapper = document.createElement('div');
         wrapper.className = 'sf-recent-item';
@@ -109,6 +123,9 @@
     }
 
     function showInShowcase(card, ownerName) {
+      if (refs.revealOverlay) {
+        refs.revealOverlay.classList.remove('is-fading');
+      }
       refs.revealLabel.textContent = `${ownerName} played`;
       refs.revealSlot.innerHTML = '';
       const showcaseCard = buildCardElement(card, 'sf-card--showcase');
@@ -116,8 +133,42 @@
       return showcaseCard;
     }
 
-    function spawnFloatingNumber(panel, text, color) {
-      const center = getPanelCenter(panel);
+    async function fadeOutShowcase(reduced) {
+      if (!refs.revealOverlay) {
+        refs.revealLabel.textContent = '';
+        refs.revealSlot.innerHTML = '';
+        return;
+      }
+
+      if (!reduced) {
+        refs.revealOverlay.classList.add('is-fading');
+        await delay(260);
+      }
+
+      refs.revealLabel.textContent = '';
+      refs.revealSlot.innerHTML = '';
+      refs.revealOverlay.classList.remove('is-fading');
+    }
+
+    function showPreview(card, hintText) {
+      if (!refs.previewOverlay) return;
+      refs.previewOverlay.innerHTML = '';
+      refs.previewOverlay.appendChild(buildCardElement(card, 'sf-card--showcase'));
+      if (hintText) {
+        const hint = document.createElement('div');
+        hint.className = 'sf-preview-hint';
+        hint.textContent = hintText;
+        refs.previewOverlay.appendChild(hint);
+      }
+    }
+
+    function clearPreview() {
+      if (!refs.previewOverlay) return;
+      refs.previewOverlay.innerHTML = '';
+    }
+
+    function spawnFloatingNumber(anchorEl, text, color) {
+      const center = getCenter(anchorEl);
       const floater = document.createElement('div');
       floater.className = 'sf-float-num';
       floater.textContent = text;
@@ -133,17 +184,25 @@
 
       const anim = floater.animate(
         [
-          { opacity: 0, transform: 'translate(-50%, -40%) scale(0.7)' },
-          { opacity: 1, transform: 'translate(-50%, -90%) scale(1.15)', offset: 0.25 },
-          { opacity: 0, transform: 'translate(-50%, -185%) scale(1)' }
+          { opacity: 0, transform: 'translate(-50%, -35%) scale(0.75)' },
+          { opacity: 1, transform: 'translate(-50%, -85%) scale(1.15)', offset: 0.25 },
+          { opacity: 0, transform: 'translate(-50%, -175%) scale(1)' }
         ],
-        { duration: 800, easing: 'ease-out', fill: 'forwards' }
+        { duration: 780, easing: 'ease-out', fill: 'forwards' }
       );
       anim.onfinish = () => floater.remove();
     }
 
+    function triggerMageReaction(mageEl, className, durationMs) {
+      if (!mageEl || prefersReducedMotion()) return;
+      mageEl.classList.remove(className);
+      void mageEl.offsetWidth;
+      mageEl.classList.add(className);
+      setTimeout(() => mageEl.classList.remove(className), durationMs);
+    }
+
     function triggerShake(panel) {
-      if (prefersReducedMotion()) return;
+      if (!panel || prefersReducedMotion()) return;
       panel.classList.remove('sf-shake');
       void panel.offsetWidth;
       panel.classList.add('sf-shake');
@@ -151,104 +210,111 @@
     }
 
     function spawnPanelOverlay(panel, className, durationMs) {
-      if (prefersReducedMotion()) return;
+      if (!panel || prefersReducedMotion()) return;
       const overlay = document.createElement('div');
       overlay.className = `sf-panel-effect ${className}`;
       panel.appendChild(overlay);
       setTimeout(() => overlay.remove(), durationMs);
     }
 
-    async function animateCardFlight(card, ownerPanel, reduced) {
-      const targetRect = refs.revealSlot.getBoundingClientRect();
-      const targetX = targetRect.left + targetRect.width / 2;
-      const targetY = targetRect.top + targetRect.height / 2;
-
+    async function animateCardFlight(card, ownerAnchor, reduced) {
       if (reduced || typeof document.body.animate !== 'function') {
         return;
       }
 
-      const startCenter = getPanelCenter(ownerPanel);
+      const targetRect = (refs.revealOverlay || refs.revealSlot).getBoundingClientRect();
+      const targetX = targetRect.left + targetRect.width / 2;
+      const targetY = targetRect.top + targetRect.height / 2;
+      const startCenter = getCenter(ownerAnchor);
+
       const flyer = buildCardElement(card, 'sf-card--showcase sf-card--flying');
       flyer.style.left = `${startCenter.x}px`;
       flyer.style.top = `${startCenter.y}px`;
-      flyer.style.transform = 'translate(-50%, -50%) scale(0.65)';
+      flyer.style.transform = 'translate(-50%, -50%) scale(0.55)';
       refs.vfxLayer.appendChild(flyer);
 
       const dx = targetX - startCenter.x;
       const dy = targetY - startCenter.y;
       const anim = flyer.animate(
         [
-          { opacity: 0.85, transform: 'translate(-50%, -50%) scale(0.62) rotate(-6deg)' },
-          { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.04) rotate(0deg)` }
+          { opacity: 0.85, transform: 'translate(-50%, -50%) scale(0.52) rotate(-6deg)' },
+          { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.02) rotate(0deg)` }
         ],
-        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
       );
 
       await anim.finished.catch(() => {});
       flyer.remove();
     }
 
-    async function animateEffect(card, ownerPanel, targetPanel, reduced) {
+    async function animateEffect(task, reduced) {
+      const { card, isMine, ownerMage, targetMage, ownerPanel, targetPanel } = task;
       const effectType = card && card.effectType;
       const color = ELEMENT_COLORS[card && card.element] || '#a855f7';
 
+      triggerMageReaction(ownerMage, isMine ? 'is-casting-right' : 'is-casting-left', 360);
+
       if (effectType === 'DAMAGE') {
-        if (!reduced && typeof document.body.animate === 'function') {
-          const stageCenter = getPanelCenter(refs.revealSlot);
-          const targetCenter = getPanelCenter(targetPanel);
+        if (!reduced && typeof document.body.animate === 'function' && ownerMage && targetMage) {
+          const startCenter = getCenter(ownerMage);
+          const endCenter = getCenter(targetMage);
           const projectile = document.createElement('div');
           projectile.className = 'sf-projectile';
-          projectile.style.left = `${stageCenter.x}px`;
-          projectile.style.top = `${stageCenter.y}px`;
+          projectile.style.left = `${startCenter.x}px`;
+          projectile.style.top = `${startCenter.y}px`;
           projectile.style.background = `radial-gradient(circle, #ffffff 0%, ${color} 52%, transparent 80%)`;
-          projectile.style.boxShadow = `0 0 18px 6px ${color}`;
+          projectile.style.boxShadow = `0 0 20px 7px ${color}`;
           refs.vfxLayer.appendChild(projectile);
 
-          const dx = targetCenter.x - stageCenter.x;
-          const dy = targetCenter.y - stageCenter.y;
+          const dx = endCenter.x - startCenter.x;
+          const dy = endCenter.y - startCenter.y;
           const projAnim = projectile.animate(
             [
-              { opacity: 1, transform: 'translate(-50%, -50%) scale(0.7)' },
-              { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.45)` }
+              { opacity: 1, transform: 'translate(-50%, -50%) scale(0.75)' },
+              { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.5)` }
             ],
-            { duration: 280, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' }
+            { duration: 300, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' }
           );
 
           await projAnim.finished.catch(() => {});
           projectile.remove();
         }
+        triggerMageReaction(targetMage, 'is-hit', 420);
         triggerShake(targetPanel);
-        spawnFloatingNumber(targetPanel, `-${card.value}`, color);
-        await delay(reduced ? 180 : 320);
+        spawnFloatingNumber(targetMage || targetPanel, `-${card.value}`, color);
+        await delay(reduced ? 220 : 320);
         return;
       }
 
       if (effectType === 'HEAL') {
-        spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 680);
-        spawnFloatingNumber(ownerPanel, `+${card.value}`, '#4ade80');
-        await delay(reduced ? 180 : 420);
+        triggerMageReaction(ownerMage, 'is-healing', 680);
+        spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 660);
+        spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value}`, '#4ade80');
+        await delay(reduced ? 220 : 420);
         return;
       }
 
       if (effectType === 'SHIELD') {
-        spawnPanelOverlay(ownerPanel, 'sf-shield-barrier', 640);
-        spawnFloatingNumber(ownerPanel, `+${card.value} Shield`, '#38bdf8');
-        await delay(reduced ? 180 : 420);
+        triggerMageReaction(ownerMage, 'is-shielding', 640);
+        spawnPanelOverlay(ownerPanel, 'sf-shield-barrier', 620);
+        spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value} Shield`, '#38bdf8');
+        await delay(reduced ? 220 : 420);
         return;
       }
 
-      await delay(reduced ? 120 : 280);
+      await delay(reduced ? 180 : 300);
     }
 
     async function runCardPlay(task) {
       const reduced = prefersReducedMotion();
-      const { card, ownerName, ownerPanel, targetPanel } = task;
+      clearPreview();
 
-      await animateCardFlight(card, ownerPanel, reduced);
-      showInShowcase(card, ownerName);
-      await animateEffect(card, ownerPanel, targetPanel, reduced);
-      pushRecent(card, ownerName);
-      await delay(reduced ? 120 : 180);
+      await animateCardFlight(task.card, task.ownerMage || task.ownerPanel, reduced);
+      showInShowcase(task.card, task.ownerName);
+      await animateEffect(task, reduced);
+      pushRecent(task.card, task.ownerName);
+      await delay(reduced ? 200 : 280);
+      await fadeOutShowcase(reduced);
     }
 
     async function processQueue() {
@@ -274,6 +340,9 @@
         type: 'card',
         card: task.card,
         ownerName: task.ownerName,
+        isMine: Boolean(task.isMine),
+        ownerMage: task.ownerMage,
+        targetMage: task.targetMage,
         ownerPanel: task.ownerPanel,
         targetPanel: task.targetPanel
       });
@@ -289,10 +358,14 @@
       processQueue();
     }
 
+    renderRecent();
+
     return {
       buildCardElement,
       enqueueCardPlay,
-      enqueueAfterAnimations
+      enqueueAfterAnimations,
+      showPreview,
+      clearPreview
     };
   }
 

@@ -1,15 +1,3 @@
-html,
-body {
-  overflow-x: hidden;
-}
-
-.sf-arena {
-  position: relative;
-  width: 100%;
-  max-width: 56rem;
-  margin: 0 auto;
-}
-
 .sf-panel {
   position: relative;
   overflow: visible;
@@ -39,7 +27,7 @@ body {
   flex-direction: column;
   justify-content: space-between;
   padding: 5px;
-  border-radius: 11px;
+  border-radius: 10px;
   border: 2px solid var(--card-frame);
   background:
     radial-gradient(circle at 50% 18%, var(--card-accent-soft), transparent 62%),
@@ -51,15 +39,16 @@ body {
   color: #f5f5f5;
   text-align: left;
   user-select: none;
+  touch-action: manipulation;
   overflow: hidden;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
 }
 
 .sf-card::before {
   content: "";
   position: absolute;
   inset: 2px;
-  border-radius: 8px;
+  border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   pointer-events: none;
 }
@@ -115,19 +104,20 @@ body {
 }
 
 .sf-card.is-playable:hover,
-.sf-card.is-playable:focus-visible {
-  transform: translateY(-10px) scale(1.04);
+.sf-card.is-playable:focus-visible,
+.sf-card.is-selected {
+  transform: translateY(-8px) scale(1.04);
   border-color: var(--card-frame-bright);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
     0 0 18px 2px var(--card-glow),
-    0 14px 24px rgba(0, 0, 0, 0.65);
-  z-index: 5;
+    0 12px 22px rgba(0, 0, 0, 0.65);
+  z-index: 6;
   outline: none;
 }
 
 .sf-card.is-playable:active {
-  transform: translateY(-4px) scale(0.99);
+  transform: translateY(-3px) scale(0.99);
 }
 
 .sf-card.is-unplayable {
@@ -147,17 +137,17 @@ body {
   top: 4px;
   left: 4px;
   z-index: 3;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 800;
   color: #ffffff;
   background: linear-gradient(145deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
   border: 1.5px solid #dbeafe;
-  border-radius: 6px;
+  border-radius: 5px;
   transform: rotate(45deg);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 8px rgba(59, 130, 246, 0.6);
 }
@@ -170,15 +160,15 @@ body {
 .sf-card-name {
   position: relative;
   z-index: 2;
-  margin-left: 20px;
-  margin-bottom: 4px;
-  padding: 2px 5px 2px 7px;
-  border-radius: 5px;
+  margin-left: 18px;
+  margin-bottom: 3px;
+  padding: 2px 4px 2px 6px;
+  border-radius: 4px;
   background: linear-gradient(90deg, rgba(11, 12, 16, 0.88), rgba(31, 40, 51, 0.75));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.1;
   color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
@@ -190,11 +180,11 @@ body {
   z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
-  border-radius: 6px;
+  border-radius: 5px;
   overflow: hidden;
   border: 1.5px solid rgba(255, 255, 255, 0.18);
   background: #0b0c10;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.75);
 }
 
 .sf-card-art svg {
@@ -206,9 +196,9 @@ body {
 .sf-card-footer {
   position: relative;
   z-index: 2;
-  margin-top: 4px;
-  padding: 3px 5px;
-  border-radius: 6px;
+  margin-top: 3px;
+  padding: 2px 4px;
+  border-radius: 5px;
   background: rgba(11, 12, 16, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
@@ -222,10 +212,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  font-size: 0.56rem;
+  gap: 2px;
+  font-size: 0.5rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: #cbd5e1;
 }
@@ -239,107 +229,134 @@ body {
 }
 
 .sf-card-value {
-  font-size: 1.28rem;
+  font-size: 1.18rem;
   font-weight: 900;
   line-height: 1.02;
   color: #ffffff;
   text-shadow: 0 0 10px var(--card-glow), 0 2px 3px rgba(0, 0, 0, 0.8);
 }
 
-/* ---------- Player Hand ---------- */
+/* ---------- Single-Row Player Hand (5 cards fit at 360px) ---------- */
 .sf-hand {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: stretch;
-  gap: 0.65rem;
+  gap: 6px;
   width: 100%;
-  min-height: 130px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .sf-hand .sf-card {
   flex: 1 1 0;
   min-width: 0;
-  max-width: 148px;
+  max-width: 122px;
 }
 
 @media (max-width: 639px) {
   .sf-hand {
-    gap: 0.45rem;
+    gap: 4px;
   }
 
   .sf-hand .sf-card {
-    flex: 0 1 calc((100% - 0.9rem) / 3);
-    max-width: 112px;
-    padding: 4px;
-    border-radius: 9px;
+    padding: 3px;
+    border-radius: 8px;
+    border-width: 1.5px;
+    max-width: 82px;
   }
 
   .sf-hand .sf-card-mana {
-    width: 19px;
-    height: 19px;
-    top: 3px;
-    left: 3px;
-    font-size: 0.66rem;
-    border-radius: 4px;
+    width: 15px;
+    height: 15px;
+    top: 2px;
+    left: 2px;
+    font-size: 0.56rem;
+    border-width: 1px;
+    border-radius: 3px;
   }
 
   .sf-hand .sf-card-name {
-    margin-left: 16px;
-    margin-bottom: 3px;
-    padding: 1px 4px 1px 5px;
-    font-size: 0.56rem;
+    margin-left: 12px;
+    margin-bottom: 2px;
+    padding: 1px 2px 1px 3px;
+    font-size: 0.44rem;
+    border-radius: 3px;
   }
 
   .sf-hand .sf-card-footer {
-    margin-top: 3px;
-    padding: 2px 3px;
+    margin-top: 2px;
+    padding: 1px 2px;
+    border-radius: 3px;
   }
 
   .sf-hand .sf-card-meta {
-    font-size: 0.45rem;
-    letter-spacing: 0.02em;
+    display: none;
   }
 
   .sf-hand .sf-card-value {
-    font-size: 0.98rem;
+    font-size: 0.82rem;
   }
 }
 
-/* ---------- Opponent Face-Down Hand ---------- */
+@media (max-height: 460px) and (orientation: landscape) {
+  .sf-hand {
+    gap: 6px;
+  }
+
+  .sf-hand .sf-card {
+    max-width: 78px;
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .sf-hand .sf-card-mana {
+    width: 16px;
+    height: 16px;
+    top: 2px;
+    left: 2px;
+    font-size: 0.58rem;
+  }
+
+  .sf-hand .sf-card-name {
+    margin-left: 13px;
+    font-size: 0.46rem;
+  }
+
+  .sf-hand .sf-card-meta {
+    display: none;
+  }
+
+  .sf-hand .sf-card-value {
+    font-size: 0.86rem;
+  }
+}
+
+/* ---------- Compact Opponent Card Backs ---------- */
 .sf-opponent-hand {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 58px;
-  margin-top: 0.65rem;
-  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 30px;
 }
 
 .sf-card-back {
   position: relative;
-  width: 40px;
+  width: 20px;
   aspect-ratio: 5 / 7;
-  border-radius: 6px;
-  border: 1.5px solid #a855f7;
+  border-radius: 4px;
+  border: 1px solid #a855f7;
   background:
     repeating-linear-gradient(
       45deg,
-      rgba(168, 85, 247, 0.16) 0,
-      rgba(168, 85, 247, 0.16) 3px,
-      transparent 3px,
-      transparent 6px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(59, 130, 246, 0.16) 0,
-      rgba(59, 130, 246, 0.16) 3px,
-      transparent 3px,
-      transparent 6px
+      rgba(168, 85, 247, 0.18) 0,
+      rgba(168, 85, 247, 0.18) 2px,
+      transparent 2px,
+      transparent 4px
     ),
     linear-gradient(155deg, #2b1846 0%, #11162a 100%);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 
 .sf-card-back::after {
@@ -347,70 +364,111 @@ body {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 12px;
-  height: 12px;
+  width: 6px;
+  height: 6px;
   transform: translate(-50%, -50%) rotate(45deg);
-  border: 1.5px solid #d8b4fe;
-  background: radial-gradient(circle, #e9d5ff 0%, #7e22ce 85%);
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+  border: 1px solid #d8b4fe;
+  background: #9333ea;
 }
 
-/* ---------- Center Reveal & Recent History ---------- */
-.sf-play-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  width: 100%;
-  margin-top: 0.75rem;
+@media (max-width: 420px) {
+  .sf-opponent-hand {
+    gap: 2px;
+  }
+
+  .sf-card-back {
+    width: 15px;
+    border-radius: 3px;
+  }
+
+  .sf-card-back::after {
+    width: 4px;
+    height: 4px;
+  }
 }
 
-.sf-reveal-area {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 224px;
-  width: 100%;
+@media (min-width: 768px) and (min-height: 520px) {
+  .sf-card-back {
+    width: 28px;
+    border-radius: 5px;
+  }
+
+  .sf-card-back::after {
+    width: 8px;
+    height: 8px;
+  }
 }
 
+/* ---------- Reveal / Preview Showcase & History Mini Cards ---------- */
 .sf-reveal-label {
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 800;
   color: #f8fafc;
-  margin-bottom: 0.4rem;
-  min-height: 1.2rem;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  background: rgba(11, 12, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  margin-bottom: 6px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+.sf-reveal-label:empty {
+  display: none;
 }
 
 .sf-card--showcase {
-  width: 148px;
-  max-width: 44vw;
+  width: min(148px, 38vw);
+  max-height: 58vh;
   padding: 6px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 0 22px 2px var(--card-glow),
-    0 12px 28px rgba(0, 0, 0, 0.75);
+    0 0 24px 2px var(--card-glow),
+    0 12px 28px rgba(0, 0, 0, 0.78);
 }
 
 .sf-card--showcase .sf-card-mana {
   width: 26px;
   height: 26px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .sf-card--showcase .sf-card-name {
   margin-left: 22px;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
 }
 
 .sf-card--showcase .sf-card-meta {
-  font-size: 0.6rem;
+  font-size: 0.58rem;
 }
 
 .sf-card--showcase .sf-card-value {
-  font-size: 1.5rem;
+  font-size: 1.44rem;
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .sf-card--showcase {
+    width: 96px;
+    padding: 4px;
+  }
+
+  .sf-card--showcase .sf-card-mana {
+    width: 19px;
+    height: 19px;
+    font-size: 0.66rem;
+  }
+
+  .sf-card--showcase .sf-card-name {
+    margin-left: 16px;
+    font-size: 0.54rem;
+  }
+
+  .sf-card--showcase .sf-card-meta {
+    display: none;
+  }
+
+  .sf-card--showcase .sf-card-value {
+    font-size: 1.05rem;
+  }
 }
 
 .sf-card--flying {
@@ -421,37 +479,36 @@ body {
 }
 
 .sf-recent-strip {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  justify-items: center;
   width: 100%;
-  padding: 0 0.5rem;
-  min-height: 24px;
+  overflow-y: auto;
 }
 
 .sf-recent-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  width: 54px;
+  gap: 3px;
+  width: 100%;
+  max-width: 82px;
 }
 
 .sf-card--mini {
-  width: 52px;
-  padding: 2px;
-  border-radius: 6px;
+  width: 68px;
+  padding: 3px;
+  border-radius: 7px;
   border-width: 1.5px;
 }
 
 .sf-card--mini .sf-card-mana {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   top: 2px;
   left: 2px;
-  font-size: 0.48rem;
+  font-size: 0.52rem;
   border-width: 1px;
   border-radius: 3px;
 }
@@ -471,13 +528,13 @@ body {
 }
 
 .sf-card--mini .sf-card-value {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
 }
 
 .sf-recent-caption {
-  max-width: 56px;
-  font-size: 0.56rem;
-  line-height: 1.1;
+  max-width: 78px;
+  font-size: 0.62rem;
+  line-height: 1.15;
   color: #cbd5e1;
   text-align: center;
   white-space: nowrap;
@@ -500,7 +557,7 @@ body {
   position: fixed;
   z-index: 48;
   pointer-events: none;
-  font-size: 1.65rem;
+  font-size: 1.6rem;
   font-weight: 900;
   letter-spacing: 0.02em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 12px currentColor;
@@ -517,16 +574,16 @@ body {
 }
 
 .sf-heal-glow {
-  background: radial-gradient(circle at 50% 80%, rgba(74, 222, 128, 0.45), rgba(16, 185, 129, 0.14) 55%, transparent 78%);
-  border: 2px solid rgba(74, 222, 128, 0.8);
-  box-shadow: 0 0 26px rgba(74, 222, 128, 0.6);
+  background: radial-gradient(circle at 50% 80%, rgba(74, 222, 128, 0.42), rgba(16, 185, 129, 0.12) 55%, transparent 78%);
+  border: 2px solid rgba(74, 222, 128, 0.75);
+  box-shadow: 0 0 22px rgba(74, 222, 128, 0.55);
   animation: sf-heal-rise 0.65s ease-out forwards;
 }
 
 .sf-shield-barrier {
-  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.35) 75%, rgba(125, 211, 252, 0.6) 100%);
-  border: 2.5px solid #7dd3fc;
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.7), inset 0 0 22px rgba(56, 189, 248, 0.35);
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.3) 75%, rgba(125, 211, 252, 0.55) 100%);
+  border: 2px solid #7dd3fc;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.65);
   animation: sf-shield-expand 0.6s ease-out forwards;
 }
 
@@ -536,27 +593,28 @@ body {
 
 @keyframes sf-panel-shake {
   10%, 90% { transform: translate3d(-4px, 0, 0); }
-  20%, 80% { transform: translate3d(6px, 0, 0); }
-  30%, 50%, 70% { transform: translate3d(-7px, 2px, 0); }
-  40%, 60% { transform: translate3d(7px, -2px, 0); }
+  20%, 80% { transform: translate3d(5px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 1px, 0); }
+  40%, 60% { transform: translate3d(6px, -1px, 0); }
 }
 
 @keyframes sf-heal-rise {
-  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  0% { opacity: 0; transform: translateY(8px) scale(0.98); }
   35% { opacity: 1; transform: translateY(-2px) scale(1.01); }
-  100% { opacity: 0; transform: translateY(-14px) scale(1.03); }
+  100% { opacity: 0; transform: translateY(-12px) scale(1.02); }
 }
 
 @keyframes sf-shield-expand {
-  0% { opacity: 0.95; transform: scale(0.92); }
-  55% { opacity: 0.9; transform: scale(1.03); }
-  100% { opacity: 0; transform: scale(1.07); }
+  0% { opacity: 0.95; transform: scale(0.94); }
+  55% { opacity: 0.9; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.05); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sf-card,
   .sf-card.is-playable:hover,
   .sf-card.is-playable:focus-visible,
+  .sf-card.is-selected,
   #opponentHpBar,
   #playerHpBar,
   #turnIndicator {
