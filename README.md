@@ -26,6 +26,7 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 - **Leaderboard & player profiles:** Centred top 50 leaderboard (`/leaderboard`) with a top-three podium, rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
 - **Avatar editor (`/avatar`):** Customize robe, hat, staff, and aura (5 starter + 3 chest items per slot across common, rare, and epic) with live inline SVG preview, locked chest-item previews, and server-side ownership checks. Displayed in the lobby, arena, and profile.
 - **Daily shop (`/shop`):** Gold-only daily offers (up to 4 unowned chest avatar items and up to 3 unowned chest-only cards from reached Sigil tiers), generated once per UTC day and stored in `shop_offers`. Prices: items 200/500/1200 gold (common/rare/epic), cards `200 + 50 × tier` gold. Purchases validate ownership, daily offer membership, and gold inside one row-locked transaction.
+- **Rate limiting:** In-memory limits protect login (10 failed attempts / 15m per IP + identifier, 50 per IP; cleared on successful login for that identifier), registration (5 attempts / hour per IP), and Socket.io game events (20 events / 5s per user).
 - **Battle log, custom scrollbars & VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, element-themed draggable scrollbar on the deck card list, thin static arcane scrollbars elsewhere, `prefers-reduced-motion` support, and a History drawer showing recent cards plus a 50-entry battle log.
 
 ## Card Effects
@@ -169,7 +170,6 @@ The following are planned ideas and are not yet built:
 - Hindi and other languages
 
 ### Engineering
-- Rate limiting on login and sockets
 - Shared state (Redis) so matches survive restarts and the server can scale
 
 ## Author

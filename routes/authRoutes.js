@@ -1,10 +1,20 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+const {
+  LOGIN_ID_LIMIT,
+  LOGIN_IP_LIMIT,
+  REGISTER_IP_LIMIT,
+  normalizeIdentifier,
+  createRateLimiter
+} = require('../middleware/rateLimit');
 
 const router = express.Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const loginIdLimiter = createRateLimiter(LOGIN_ID_LIMIT);
+const loginIpLimiter = createRateLimiter(LOGIN_IP_LIMIT);
+const registerIpLimiter = createRateLimiter(REGISTER_IP_LIMIT);
 
 function getTrimmedString(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -26,6 +36,14 @@ router.post('/register', async (req, res) => {
   const password = getRawString(req.body.password);
   const confirmPassword = getRawString(req.body.confirmPassword);
   const values = { username, email };
+
+  const clientIp = req.ip || 'unknown';
+  if (!registerIpLimiter.consume(clientIp).allowed) {
+    return res.status(429).render('register', {
+      error: 'Too many registration attempts. Please try again in an hour.',
+      values
+    });
+  }
 
   if (!username || !email || !password || !confirmPassword) {
     return res.render('register', { error: 'All fields are required.', values });
@@ -98,6 +116,15 @@ router.post('/login', async (req, res) => {
   const identifier = getTrimmedString(req.body.username);
   const password = getRawString(req.body.password);
   const values = { username: identifier };
+  const clientIp = req.ip || 'unknown';
+  const idKey = `${clientIp}:${normalizeIdentifier(identifier)}`;
+
+  if (loginIpLimiter.isLimited(clientIp) || loginIdLimiter.isLimited(idKey)) {
+    return res.status(429).render('login', {
+      error: 'Too many failed login attempts. Please wait 15 minutes and try again.',
+      values
+    });
+  }
 
   if (!identifier || !password) {
     return res.render('login', { error: 'Email or username and password are required.', values });
@@ -124,13 +151,18 @@ router.post('/login', async (req, res) => {
     }
 
     if (result.rowCount === 0) {
+      loginIdLimiter.hit(idKey);
+      loginIpLimiter.hit(clientIp);
       return res.render('login', { error: 'Invalid credentials.', values });
     }
     const user = result.rows[0];
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) {
+      loginIdLimiter.hit(idKey);
+      loginIpLimiter.hit(clientIp);
       return res.render('login', { error: 'Invalid credentials.', values });
     }
+    loginIdLimiter.reset(idKey);
     req.session.regenerate(regenErr => {
       if (regenErr) {
         console.error('Login session regenerate error:', regenErr);

@@ -6,6 +6,9 @@ const { WIN_GOLD, calculateTrophies, pickWinCardCopies } = require('../game/prog
 const { getArenaForTrophies, getMatchArena } = require('../game/arenas');
 const { CHEST_TYPES, findFreeSlot, rollChestType } = require('../game/chests');
 const { resolveAvatar, deriveBotAvatar } = require('../game/avatar');
+const { SOCKET_EVENT_LIMIT, createRateLimiter } = require('../middleware/rateLimit');
+
+const socketEventLimiter = createRateLimiter(SOCKET_EVENT_LIMIT);
 const {
   TURN_DURATION_MS,
   getRemainingMs,
@@ -687,8 +690,10 @@ function initGameSockets(io) {
 
   io.on('connection', (socket) => {
     let queueCancelled = false;
+    const allowEvent = () => socketEventLimiter.consume(String(socket.userId)).allowed;
 
     socket.on('JOIN_QUEUE', async () => {
+      if (!allowEvent()) return;
       const userId = socket.userId;
       const username = socket.username;
 
@@ -725,12 +730,14 @@ function initGameSockets(io) {
     });
 
     socket.on('LEAVE_QUEUE', () => {
+      if (!allowEvent()) return;
       queueCancelled = true;
       queue = queue.filter(p => p.userId !== socket.userId);
       stopMatchmakingLoopIfEmpty();
     });
 
     socket.on('JOIN_PRACTICE', async () => {
+      if (!allowEvent()) return;
       const userId = socket.userId;
       const username = socket.username;
 
@@ -796,6 +803,7 @@ function initGameSockets(io) {
     });
 
     socket.on('TOSS_PICK', (payload) => {
+      if (!allowEvent()) return;
       if (!payload || typeof payload !== 'object') return;
       const { roomId, rune } = payload;
 
@@ -813,6 +821,7 @@ function initGameSockets(io) {
     });
 
     socket.on('REJOIN_ROOM', (payload) => {
+      if (!allowEvent()) return;
       const roomId = payload && payload.roomId;
 
       const duel = activeDuels[roomId];
@@ -839,6 +848,7 @@ function initGameSockets(io) {
     });
 
     socket.on('PLAY_CARD', async (payload) => {
+      if (!allowEvent()) return;
       if (!payload || typeof payload !== 'object') return;
       const { roomId, cardIndex } = payload;
 
@@ -853,6 +863,7 @@ function initGameSockets(io) {
     });
 
     socket.on('END_TURN', async (payload) => {
+      if (!allowEvent()) return;
       if (!payload || typeof payload !== 'object') return;
       const { roomId } = payload;
 
