@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Shop - SpellForge Tactics</title>
+  <link rel="stylesheet" href="/css/cards.css">
+  <link rel="stylesheet" href="/css/menu.css">
+</head>
+<body class="sf-menu-body">
+  <div id="shopConfirmModal" class="sf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
+    <div class="sf-menu-panel sf-upgrade-modal">
+      <h2 id="shopModalTitle" class="sf-upgrade-modal-title">Confirm Purchase</h2>
+      <div id="shopModalDetails" class="sf-upgrade-modal-details"></div>
+      <div class="sf-upgrade-modal-actions">
+        <button id="cancelShopBuyBtn" type="button" class="sf-btn sf-btn-ghost">Cancel</button>
+        <button id="confirmShopBuyBtn" type="button" class="sf-btn sf-btn-primary">Confirm Buy</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="sf-menu-shell sf-shop-shell">
+    <header class="sf-lobby-top sf-deck-top">
+      <div class="sf-deck-head-left">
+        <span class="sf-deck-head-title">Shop</span>
+        <span class="sf-deck-head-user"><%= username %></span>
+      </div>
+
+      <div class="sf-currency-group">
+        <div class="sf-counter sf-counter--gold sf-counter--sm" aria-label="Gold">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+            <polygon points="12,7 15,12 12,17 9,12" fill="#fef3c7"/>
+          </svg>
+          <span id="shopGoldValue"><%= gold %></span>
+        </div>
+      </div>
+    </header>
+
+    <div class="sf-shop-meta-bar">
+      <span class="sf-shop-reset-label" id="shopResetTimer">Daily offers</span>
+      <span id="shopStatus" class="sf-deck-status hidden" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="sf-sb-wrap sf-shop-scroll-wrap">
+      <div class="sf-shop-scroll" data-sf-scrollbar="static">
+        <section class="sf-menu-panel sf-shop-section" aria-label="Daily avatar items">
+          <div class="sf-shop-section-head">
+            <h2 class="sf-section-heading">Avatar Items</h2>
+            <span class="sf-shop-sub">Up to 4 daily</span>
+          </div>
+          <div id="shopItemGrid" class="sf-shop-grid sf-shop-grid--items"></div>
+        </section>
+
+        <section class="sf-menu-panel sf-shop-section" aria-label="Daily spell cards">
+          <div class="sf-shop-section-head">
+            <h2 class="sf-section-heading">Spell Cards</h2>
+            <span class="sf-shop-sub">Up to 3 daily</span>
+          </div>
+          <div id="shopCardGrid" class="sf-shop-grid sf-shop-grid--cards"></div>
+        </section>
+      </div>
+    </div>
+
+    <nav class="sf-bottom-nav" aria-label="Main navigation">
+      <a href="/lobby" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"/>
+          <path d="M5 9.5V20h14V9.5"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/deck" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="6" width="11" height="14" rx="2"/>
+          <path d="M9 6V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>
+        </svg>
+        <span>Deck</span>
+      </a>
+      <a href="/shop" class="sf-nav-item is-active" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 7h12l1.5 13h-15L6 7z"/>
+          <path d="M9 7a3 3 0 0 1 6 0"/>
+        </svg>
+        <span>Shop</span>
+      </a>
+      <a href="/leaderboard" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.2)"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
+        </svg>
+        <span>Ranks</span>
+      </a>
+      <a href="/logout" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Logout</span>
+      </a>
+    </nav>
+  </main>
+
+  <script id="shopData" type="application/json"><%- JSON.stringify({ gold, avatar, day, resetInSeconds, serverNow, itemOffers, cardOffers, emptyItemsReason, emptyCardsReason }).replace(/</g, '\\u003c') %></script>
+  <script src="/js/scrollbar.js"></script>
+  <script src="/js/avatar.js"></script>
+  <script src="/js/card-art.js"></script>
+  <script src="/js/arena-effects.js"></script>
+  <script src="/js/shop.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS shop_offers (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  offers JSONB NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
