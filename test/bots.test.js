@@ -152,6 +152,7 @@ test('every pair of bots finishes a match within 2000 actions', () => {
       const p1 = createPlayer({ userId: idA, username: botA.username });
       const p2 = createPlayer({ userId: idB, username: botB.username });
       const duel = createDuel(`${botA.key}_vs_${botB.key}`, p1, p2);
+      duel.phase = 'play';
       const styleMap = { [idA]: botA.key, [idB]: botB.key };
 
       let winnerId = null;

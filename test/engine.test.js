@@ -79,6 +79,7 @@ test('playCard rejects invalid card indices without mutating state', () => {
 
 test('shield absorbs damage fully and partially before hp drops', () => {
   const duel = makeTestDuel();
+  duel.phase = 'play';
   const p1 = duel.players[1];
   const p2 = duel.players[2];
 
@@ -101,6 +102,7 @@ test('shield absorbs damage fully and partially before hp drops', () => {
 
 test('heal is capped at maxHp', () => {
   const duel = makeTestDuel();
+  duel.phase = 'play';
   const p1 = duel.players[1];
 
   const healCard = { id: 3, name: 'Healing Rain', element: 'WATER', manaCost: 3, effectType: 'HEAL', value: 25 };
@@ -118,6 +120,7 @@ test('heal is capped at maxHp', () => {
 
 test('lethal damage returns winnerId without auto-passing the turn', () => {
   const duel = makeTestDuel();
+  duel.phase = 'play';
   const p1 = duel.players[1];
   const p2 = duel.players[2];
 
@@ -136,6 +139,7 @@ test('lethal damage returns winnerId without auto-passing the turn', () => {
 
 test('playCard returns a copy of the played card without aliasing discardPile', () => {
   const duel = makeTestDuel();
+  duel.phase = 'play';
   const p1 = duel.players[1];
   const card = { id: 5, name: 'Earthen Rampart', element: 'EARTH', manaCost: 2, effectType: 'SHIELD', value: 20 };
   p1.mana = 5;
@@ -175,7 +179,9 @@ test('getPlayerView hides opponent hand, both decks, discard piles, and socketId
 
   const view = getPlayerView(duel, 1);
   assert.notEqual(view, duel);
-  assert.deepEqual(Object.keys(view).sort(), ['playerIds', 'players', 'roomId', 'turnNumber', 'turnOwner']);
+  assert.deepEqual(Object.keys(view).sort(), ['phase', 'playerIds', 'players', 'roomId', 'toss', 'turnNumber', 'turnOwner']);
+  assert.equal(view.phase, 'toss');
+  assert.deepEqual(view.toss, { myPick: null, remainingMs: 0 });
 
   assert.deepEqual(view.players[1].hand, duel.players[1].hand);
   assert.deepEqual(view.players[2].hand, []);

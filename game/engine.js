@@ -65,12 +65,21 @@ function createPlayer({ userId, username, socketId = null }) {
 function createDuel(roomId, player1, player2) {
   return {
     roomId,
+    phase: 'toss',
     turnOwner: player1.userId,
     turnNumber: 1,
     playerIds: [player1.userId, player2.userId],
     players: {
       [player1.userId]: player1,
       [player2.userId]: player2
+    },
+    toss: {
+      picks: {},
+      trophies: {
+        [player1.userId]: 0,
+        [player2.userId]: 0
+      },
+      endsAt: null
     }
   };
 }
@@ -115,6 +124,7 @@ function checkAndAutoPass(duel) {
 
 function playCard(duel, userId, cardIndex) {
   if (!duel) return { ok: false };
+  if (duel.phase === 'toss') return { ok: false };
   if (duel.turnOwner !== userId) return { ok: false };
 
   const player = duel.players[userId];
@@ -157,6 +167,7 @@ function playCard(duel, userId, cardIndex) {
 
 function endTurn(duel, userId) {
   if (!duel) return false;
+  if (duel.phase === 'toss') return false;
   if (duel.turnOwner !== userId) return false;
 
   advanceTurn(duel);
@@ -186,12 +197,25 @@ function getPlayerView(duel, viewerId) {
     };
   }
 
+  const phase = duel.phase || 'play';
+  const myPick = duel.toss && duel.toss.picks && Object.prototype.hasOwnProperty.call(duel.toss.picks, viewerId)
+    ? duel.toss.picks[viewerId]
+    : null;
+  const remainingMs = phase === 'toss' && duel.toss && duel.toss.endsAt
+    ? Math.max(0, duel.toss.endsAt - Date.now())
+    : 0;
+
   return {
     roomId: duel.roomId,
+    phase,
     turnOwner: duel.turnOwner,
     turnNumber: duel.turnNumber,
     playerIds: [...duel.playerIds],
-    players
+    players,
+    toss: {
+      myPick,
+      remainingMs
+    }
   };
 }
 

@@ -3,6 +3,13 @@ const { DEFAULT_DECK } = require('../game/cards');
 const { BOTS, chooseCard } = require('../game/bots');
 const { WIN_GOLD, calculateTrophies } = require('../game/progression');
 const {
+  TOSS_DURATION_MS,
+  TOSS_REVEAL_MS,
+  isValidRune,
+  pickRandomRune,
+  resolveToss
+} = require('../game/toss');
+const {
   shuffleDeck,
   getPlayerView,
   createPlayer,
@@ -15,6 +22,8 @@ let queue = [];
 const activeDuels = Object.create(null);
 const disconnectTimers = new Map();
 const botTimers = new Map();
+const tossTimers = new Map();
+const pendingUsers = new Set();
 
 function isBotId(id) {
   return typeof id === 'string' && id.startsWith('bot:');
@@ -27,9 +36,17 @@ function clearBotTimer(roomId) {
   }
 }
 
+function clearTossTimer(roomId) {
+  if (tossTimers.has(roomId)) {
+    clearTimeout(tossTimers.get(roomId));
+    tossTimers.delete(roomId);
+  }
+}
+
 function cleanupDuel(roomId, duel) {
   delete activeDuels[roomId];
   clearBotTimer(roomId);
+  clearTossTimer(roomId);
   if (duel) {
     for (const id of duel.playerIds) {
       const key = `${roomId}:${id}`;
@@ -39,6 +56,84 @@ function cleanupDuel(roomId, duel) {
       }
     }
   }
+}
+
+async function loadTrophies(userIds) {
+  const map = {};
+  for (const id of userIds) {
+    map[id] = 0;
+  }
+  try {
+    const result = await pool.query(
+      'SELECT id, trophies FROM users WHERE id = ANY($1::int[])',
+      [userIds]
+    );
+    for (const row of result.rows) {
+      map[row.id] = Number(row.trophies) || 0;
+    }
+  } catch (err) {
+    console.error('Error loading trophies for toss:', err);
+  }
+  return map;
+}
+
+function finishToss(io, roomId, duel) {
+  if (activeDuels[roomId] !== duel || duel.phase !== 'toss') return;
+  clearTossTimer(roomId);
+
+  const [p1Id, p2Id] = duel.playerIds;
+  if (!Object.prototype.hasOwnProperty.call(duel.toss.picks, p1Id)) {
+    duel.toss.picks[p1Id] = pickRandomRune();
+  }
+  if (!Object.prototype.hasOwnProperty.call(duel.toss.picks, p2Id)) {
+    duel.toss.picks[p2Id] = pickRandomRune();
+  }
+
+  const pick1 = duel.toss.picks[p1Id];
+  const pick2 = duel.toss.picks[p2Id];
+  const t1 = duel.toss.trophies[p1Id] || 0;
+  const t2 = duel.toss.trophies[p2Id] || 0;
+  const { winnerId, reason } = resolveToss(p1Id, p2Id, pick1, pick2, t1, t2);
+
+  duel.turnOwner = winnerId;
+  duel.phase = 'play';
+  duel.toss.endsAt = null;
+
+  io.to(roomId).emit('TOSS_RESULT', {
+    picks: { [p1Id]: pick1, [p2Id]: pick2 },
+    winnerId,
+    reason
+  });
+
+  const revealTimer = setTimeout(() => {
+    if (tossTimers.get(roomId) === revealTimer) {
+      tossTimers.delete(roomId);
+    }
+    if (activeDuels[roomId] !== duel) return;
+    emitState(io, duel, 'STATE_UPDATED');
+    scheduleBotTurn(io, roomId, duel);
+  }, TOSS_REVEAL_MS);
+  tossTimers.set(roomId, revealTimer);
+}
+
+function startToss(io, roomId, duel) {
+  clearTossTimer(roomId);
+  duel.phase = 'toss';
+  duel.toss.endsAt = Date.now() + TOSS_DURATION_MS;
+
+  for (const id of duel.playerIds) {
+    if (isBotId(id)) {
+      duel.toss.picks[id] = pickRandomRune();
+    }
+  }
+
+  const timer = setTimeout(() => {
+    if (tossTimers.get(roomId) === timer) {
+      tossTimers.delete(roomId);
+    }
+    finishToss(io, roomId, duel);
+  }, TOSS_DURATION_MS);
+  tossTimers.set(roomId, timer);
 }
 
 function emitState(io, duel, eventName) {
@@ -126,6 +221,7 @@ async function finishDuel(roomId, duel, winnerId, loserId) {
 function scheduleBotTurn(io, roomId, duel) {
   clearBotTimer(roomId);
   if (!duel || !duel.isPractice) return;
+  if (duel.phase !== 'play') return;
   if (activeDuels[roomId] !== duel) return;
   if (!isBotId(duel.turnOwner)) return;
 
@@ -204,9 +300,13 @@ function initGameSockets(io) {
 
   io.on('connection', (socket) => {
 
-    socket.on('JOIN_QUEUE', () => {
+    socket.on('JOIN_QUEUE', async () => {
       const userId = socket.userId;
       const username = socket.username;
+
+      if (pendingUsers.has(userId)) {
+        return;
+      }
 
       // Prevent duplicate queue entries for the same socket or user
       if (queue.some(p => p.socketId === socket.id || p.userId === userId)) {
@@ -216,51 +316,123 @@ function initGameSockets(io) {
       queue.push({ socketId: socket.id, userId, username });
 
       if (queue.length >= 2) {
-        const player1 = createPlayer(queue.shift());
-        const player2 = createPlayer(queue.shift());
+        const entry1 = queue.shift();
+        const entry2 = queue.shift();
 
-        const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        const duelState = createDuel(roomId, player1, player2);
+        if (pendingUsers.has(entry1.userId) || pendingUsers.has(entry2.userId)) {
+          if (!pendingUsers.has(entry2.userId) && io.sockets.sockets.has(entry2.socketId)) {
+            queue.unshift(entry2);
+          }
+          if (!pendingUsers.has(entry1.userId) && io.sockets.sockets.has(entry1.socketId)) {
+            queue.unshift(entry1);
+          }
+          return;
+        }
 
-        activeDuels[roomId] = duelState;
+        pendingUsers.add(entry1.userId);
+        pendingUsers.add(entry2.userId);
 
-        const s1 = io.sockets.sockets.get(player1.socketId);
-        const s2 = io.sockets.sockets.get(player2.socketId);
-        if (s1) s1.join(roomId);
-        if (s2) s2.join(roomId);
+        try {
+          const trophies = await loadTrophies([entry1.userId, entry2.userId]);
+          const s1 = io.sockets.sockets.get(entry1.socketId);
+          const s2 = io.sockets.sockets.get(entry2.socketId);
 
-        emitState(io, duelState, 'DUEL_STARTED');
+          if (!s1 || !s2) {
+            if (s2 && !queue.some(p => p.userId === entry2.userId)) {
+              queue.unshift(entry2);
+            }
+            if (s1 && !queue.some(p => p.userId === entry1.userId)) {
+              queue.unshift(entry1);
+            }
+            return;
+          }
+
+          const player1 = createPlayer(entry1);
+          const player2 = createPlayer(entry2);
+          const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+          const duelState = createDuel(roomId, player1, player2);
+          duelState.toss.trophies[player1.userId] = trophies[player1.userId] || 0;
+          duelState.toss.trophies[player2.userId] = trophies[player2.userId] || 0;
+
+          activeDuels[roomId] = duelState;
+          startToss(io, roomId, duelState);
+
+          s1.join(roomId);
+          s2.join(roomId);
+
+          emitState(io, duelState, 'DUEL_STARTED');
+        } finally {
+          pendingUsers.delete(entry1.userId);
+          pendingUsers.delete(entry2.userId);
+        }
       }
     });
 
-    socket.on('JOIN_PRACTICE', () => {
+    socket.on('JOIN_PRACTICE', async () => {
       const userId = socket.userId;
       const username = socket.username;
 
-      // Remove this user from the matchmaking queue
-      queue = queue.filter(p => p.userId !== userId);
-
-      // Delete any earlier practice duel of this user and its timers
-      for (const existingRoomId in activeDuels) {
-        const existingDuel = activeDuels[existingRoomId];
-        if (existingDuel.isPractice && existingDuel.playerIds.includes(userId)) {
-          cleanupDuel(existingRoomId, existingDuel);
-        }
+      if (pendingUsers.has(userId)) {
+        return;
       }
 
-      const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
-      const botUserId = `bot:${bot.key}`;
-      const humanPlayer = createPlayer({ userId, username, socketId: socket.id });
-      const botPlayer = createPlayer({ userId: botUserId, username: bot.username, socketId: null });
+      // Remove this user from the matchmaking queue
+      queue = queue.filter(p => p.userId !== userId);
+      pendingUsers.add(userId);
 
-      const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const duelState = createDuel(roomId, humanPlayer, botPlayer);
-      duelState.isPractice = true;
-      duelState.botKey = bot.key;
+      try {
+        // Delete any earlier practice duel of this user and its timers
+        for (const existingRoomId in activeDuels) {
+          const existingDuel = activeDuels[existingRoomId];
+          if (existingDuel.isPractice && existingDuel.playerIds.includes(userId)) {
+            cleanupDuel(existingRoomId, existingDuel);
+          }
+        }
 
-      activeDuels[roomId] = duelState;
-      socket.join(roomId);
-      emitState(io, duelState, 'DUEL_STARTED');
+        const trophies = await loadTrophies([userId]);
+        const currentSocket = io.sockets.sockets.get(socket.id);
+        if (!currentSocket) {
+          return;
+        }
+
+        const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
+        const botUserId = `bot:${bot.key}`;
+        const humanPlayer = createPlayer({ userId, username, socketId: currentSocket.id });
+        const botPlayer = createPlayer({ userId: botUserId, username: bot.username, socketId: null });
+
+        const roomId = `practice_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const duelState = createDuel(roomId, humanPlayer, botPlayer);
+        duelState.isPractice = true;
+        duelState.botKey = bot.key;
+
+        const humanTrophies = trophies[userId] || 0;
+        duelState.toss.trophies[userId] = humanTrophies;
+        duelState.toss.trophies[botUserId] = humanTrophies;
+
+        activeDuels[roomId] = duelState;
+        startToss(io, roomId, duelState);
+        currentSocket.join(roomId);
+        emitState(io, duelState, 'DUEL_STARTED');
+      } finally {
+        pendingUsers.delete(userId);
+      }
+    });
+
+    socket.on('TOSS_PICK', (payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      const { roomId, rune } = payload;
+
+      const duel = activeDuels[roomId];
+      if (!duel || duel.phase !== 'toss') return;
+      if (!duel.playerIds.includes(socket.userId)) return;
+      if (!isValidRune(rune)) return;
+      if (Object.prototype.hasOwnProperty.call(duel.toss.picks, socket.userId)) return;
+
+      duel.toss.picks[socket.userId] = rune;
+
+      if (duel.playerIds.every(id => Object.prototype.hasOwnProperty.call(duel.toss.picks, id))) {
+        finishToss(io, roomId, duel);
+      }
     });
 
     socket.on('REJOIN_ROOM', (payload) => {

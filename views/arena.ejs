@@ -11,6 +11,9 @@
 <body>
   <div id="vfxLayer" class="sf-vfx-layer"></div>
 
+  <!-- Rune Clash First-Turn Toss Overlay -->
+  <div id="tossOverlay" class="sf-toss-overlay hidden" role="dialog" aria-modal="true" aria-label="Rune Clash"></div>
+
   <!-- Game Overlay for End / Disconnect -->
   <div id="gameOverlay" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-center p-6">
     <div class="bg-[#1F2833] p-8 rounded-xl border-2 border-[#A855F7] max-w-md w-full shadow-2xl">
@@ -247,6 +250,7 @@
   <script src="/js/card-art.js"></script>
   <script src="/js/spell-effects.js"></script>
   <script src="/js/arena-effects.js"></script>
+  <script src="/js/toss.js"></script>
   <script>
     const socket = io();
     const roomId = sessionStorage.getItem('currentRoomId');
@@ -274,6 +278,11 @@
       historyCount: document.getElementById('historyCount'),
       vfxLayer: document.getElementById('vfxLayer')
     });
+
+    const toss = window.SpellForgeToss.createTossController(
+      document.getElementById('tossOverlay'),
+      (rune) => socket.emit('TOSS_PICK', { roomId, rune })
+    );
 
     function setHistoryOpen(open) {
       historyDrawer.classList.toggle('hidden', !open);
@@ -555,15 +564,30 @@
       });
     });
 
+    socket.on('TOSS_RESULT', (data) => {
+      if (!data) return;
+      toss.showResult(data, currentUserId, getPlayerNameById);
+    });
+
     socket.on('DUEL_STARTED', (duelState) => {
       awaitingServerState = false;
       renderState(duelState);
+      if (duelState && duelState.phase === 'toss') {
+        toss.show(duelState);
+      } else {
+        toss.hide();
+      }
     });
 
     socket.on('STATE_UPDATED', (duelState) => {
       effects.enqueueAfterAnimations(() => {
         awaitingServerState = false;
         renderState(duelState);
+        if (duelState && duelState.phase === 'toss') {
+          toss.show(duelState);
+        } else {
+          toss.hide();
+        }
       });
     });
 
