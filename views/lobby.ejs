@@ -93,15 +93,25 @@
       </div>
 
       <div class="sf-lobby-actions">
-        <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
-          Battle
-        </button>
-        <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost" hidden>
-          Cancel
-        </button>
-        <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
-          Practice vs Bot
-        </button>
+        <div id="idleActions" class="sf-action-panel">
+          <button id="findMatchBtn" type="button" class="sf-btn sf-btn-battle">
+            Battle
+          </button>
+          <button id="practiceBtn" type="button" class="sf-btn sf-btn-secondary">
+            Practice vs Bot
+          </button>
+        </div>
+
+        <div id="searchingPanel" class="sf-action-panel sf-searching-panel" role="status" aria-live="polite" hidden>
+          <div class="sf-searching-row">
+            <span class="sf-search-spinner" aria-hidden="true"></span>
+            <span class="sf-searching-text">Searching for opponent</span>
+            <span id="searchElapsed" class="sf-search-elapsed">0s</span>
+          </div>
+          <button id="cancelQueueBtn" type="button" class="sf-btn sf-btn-ghost sf-cancel-btn">
+            Cancel
+          </button>
+        </div>
       </div>
     </section>
 
@@ -143,26 +153,58 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
+    const idleActions = document.getElementById('idleActions');
+    const searchingPanel = document.getElementById('searchingPanel');
+    const searchElapsed = document.getElementById('searchElapsed');
     const findMatchBtn = document.getElementById('findMatchBtn');
     const cancelQueueBtn = document.getElementById('cancelQueueBtn');
     const practiceBtn = document.getElementById('practiceBtn');
+
+    let searchTimer = null;
+    let searchStartedAt = 0;
+
+    function stopSearchTimer() {
+      if (searchTimer !== null) {
+        clearInterval(searchTimer);
+        searchTimer = null;
+      }
+      searchStartedAt = 0;
+      searchElapsed.textContent = '0s';
+    }
+
+    function startSearchTimer() {
+      stopSearchTimer();
+      searchStartedAt = Date.now();
+      searchTimer = setInterval(() => {
+        const secs = Math.floor((Date.now() - searchStartedAt) / 1000);
+        searchElapsed.textContent = `${secs}s`;
+      }, 1000);
+    }
 
     function disableMatchButtons() {
       findMatchBtn.disabled = true;
       practiceBtn.disabled = true;
     }
 
+    function showSearchingState() {
+      disableMatchButtons();
+      idleActions.hidden = true;
+      searchingPanel.hidden = false;
+      startSearchTimer();
+    }
+
     function resetMatchButtons() {
+      stopSearchTimer();
       findMatchBtn.disabled = false;
       practiceBtn.disabled = false;
       findMatchBtn.textContent = 'Battle';
-      cancelQueueBtn.hidden = true;
+      practiceBtn.textContent = 'Practice vs Bot';
+      searchingPanel.hidden = true;
+      idleActions.hidden = false;
     }
 
     findMatchBtn.addEventListener('click', () => {
-      disableMatchButtons();
-      findMatchBtn.textContent = 'Searching for opponent...';
-      cancelQueueBtn.hidden = false;
+      showSearchingState();
       socket.emit('JOIN_QUEUE');
     });
 
@@ -173,12 +215,12 @@
 
     practiceBtn.addEventListener('click', () => {
       disableMatchButtons();
-      cancelQueueBtn.hidden = true;
       practiceBtn.textContent = 'Starting practice...';
       socket.emit('JOIN_PRACTICE');
     });
 
     socket.on('DUEL_STARTED', (duelState) => {
+      stopSearchTimer();
       sessionStorage.setItem('currentRoomId', duelState.roomId);
       sessionStorage.setItem('currentDuelState', JSON.stringify(duelState));
       window.location.href = '/arena';

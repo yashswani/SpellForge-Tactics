@@ -389,13 +389,16 @@ body.sf-menu-body {
   justify-content: center;
   gap: 6px;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   width: 100%;
+  overflow: hidden;
 }
 
 .sf-lobby-title {
+  flex: 0 0 auto;
   margin: 0;
-  font-size: clamp(1.35rem, 5vw, 2.2rem);
+  font-size: clamp(1.15rem, 4.4vw, 2.2rem);
+  line-height: 1.1;
   font-weight: 900;
   letter-spacing: 0.03em;
   color: #ffffff;
@@ -405,8 +408,10 @@ body.sf-menu-body {
 
 .sf-lobby-mage-stage {
   position: relative;
-  height: clamp(130px, 31vh, 250px);
-  max-height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 240px;
+  max-width: 100%;
   aspect-ratio: 1 / 1.05;
   display: flex;
   align-items: center;
@@ -414,12 +419,15 @@ body.sf-menu-body {
 }
 
 .sf-lobby-mage-stage svg {
-  width: 100%;
+  width: auto;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   display: block;
 }
 
 .sf-record-strip {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -444,12 +452,81 @@ body.sf-menu-body {
 }
 
 .sf-lobby-actions {
-  flex: 0 0 auto;
+  flex: 0 0 128px;
+  height: 128px;
+  min-height: 128px;
+  max-height: 128px;
   width: 100%;
   max-width: 340px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+}
+
+.sf-action-panel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   gap: 10px;
+}
+
+.sf-action-panel[hidden] {
+  display: none;
+}
+
+.sf-searching-panel {
+  background: linear-gradient(180deg, rgba(22, 28, 42, 0.94) 0%, rgba(13, 18, 28, 0.96) 100%);
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  border-radius: 14px;
+  padding: 12px 14px;
+  gap: 10px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 18px rgba(168, 85, 247, 0.22);
+}
+
+.sf-searching-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sf-search-spinner {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid rgba(192, 132, 252, 0.28);
+  border-top-color: #e9d5ff;
+  animation: sf-spin 0.85s linear infinite;
+}
+
+.sf-searching-text {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f3e8ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sf-search-elapsed {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(147, 51, 234, 0.35);
+  border: 1px solid rgba(216, 180, 254, 0.45);
+  color: #fde68a;
+  font-size: 0.78rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-cancel-btn {
+  width: 100%;
+  min-height: 44px;
 }
 
 /* ---------- Bottom Navigation Bar ---------- */
@@ -984,26 +1061,38 @@ body.sf-menu-body {
   }
 
   .sf-lobby-hero {
-    flex: 0 0 auto;
+    flex: 0 1 280px;
+    height: 100%;
     width: auto;
   }
 
   .sf-lobby-title {
-    font-size: 1.45rem;
+    font-size: 1.3rem;
   }
 
   .sf-lobby-mage-stage {
-    height: 145px;
+    max-height: 150px;
   }
 
   .sf-lobby-actions {
-    width: 260px;
+    flex: 0 0 270px;
+    width: 270px;
+    height: 120px;
+    min-height: 120px;
+    max-height: 120px;
+  }
+
+  .sf-action-panel {
     gap: 8px;
   }
 
   .sf-btn-battle {
     min-height: 50px;
-    font-size: 1.1rem;
+    font-size: 1.08rem;
+  }
+
+  .sf-btn-secondary {
+    min-height: 44px;
   }
 
   .sf-bottom-nav {
@@ -1030,6 +1119,13 @@ body.sf-menu-body {
   }
 }
 
+/* ---------- Very Short Screens ---------- */
+@media (max-height: 360px) {
+  .sf-lobby-mage-stage {
+    display: none;
+  }
+}
+
 /* ---------- Desktop (>= 768px) ---------- */
 @media (min-width: 768px) and (min-height: 520px) {
   .sf-menu-shell {
@@ -1046,15 +1142,43 @@ body.sf-menu-body {
   }
 
   .sf-lobby-mage-stage {
-    height: 270px;
+    max-height: 270px;
   }
 
   .sf-lobby-actions {
-    max-width: 380px;
+    flex: 0 0 132px;
+    height: 132px;
+    min-height: 132px;
+    max-height: 132px;
+    max-width: 360px;
   }
 
   .sf-lb-panel {
     padding: 18px 22px;
+  }
+}
+
+/* ---------- Wide Screens (>= 900px) ---------- */
+@media (min-width: 900px) {
+  .sf-lobby-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+  }
+
+  .sf-lobby-hero {
+    flex: 1 1 0;
+    max-width: 440px;
+    height: 100%;
+  }
+
+  .sf-lobby-actions {
+    flex: 0 0 340px;
+    width: 340px;
+    height: 132px;
+    min-height: 132px;
+    max-height: 132px;
   }
 }
 
@@ -1526,7 +1650,8 @@ body.sf-menu-body {
   .sf-btn,
   .sf-input,
   .sf-nav-item,
-  .sf-spinner {
+  .sf-spinner,
+  .sf-search-spinner {
     animation: none !important;
     transition: none !important;
     transform: none !important;
