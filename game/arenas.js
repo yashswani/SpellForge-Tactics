@@ -110,9 +110,55 @@ function getMatchArena(trophiesA = 0, trophiesB = 0) {
   return getArenaForTrophies(higher);
 }
 
+function getArenaRoad(trophies = 0, allCards = []) {
+  const safe = Math.max(0, Number(trophies) || 0);
+  const current = getArenaForTrophies(safe);
+  const cardsList = Array.isArray(allCards) ? allCards : [];
+
+  return ARENAS.map((arena, idx) => {
+    const next = idx < ARENAS.length - 1 ? ARENAS[idx + 1] : null;
+    const maxTrophies = next ? next.minTrophies - 1 : null;
+    const status = arena.id === current.id
+      ? 'current'
+      : (safe >= arena.minTrophies ? 'reached' : 'locked');
+
+    let pct = 0;
+    let remainingToNext = null;
+    if (status === 'reached') {
+      pct = 100;
+    } else if (status === 'current') {
+      if (!next) {
+        pct = 100;
+      } else {
+        const span = next.minTrophies - arena.minTrophies;
+        pct = Math.max(0, Math.min(100, Math.round(((safe - arena.minTrophies) / span) * 100)));
+        remainingToNext = Math.max(0, next.minTrophies - safe);
+      }
+    }
+
+    const cards = cardsList.filter((card) => {
+      const req = Number(card && card.unlockTrophies) || 0;
+      if (maxTrophies === null) return req >= arena.minTrophies;
+      return req >= arena.minTrophies && req <= maxTrophies;
+    });
+
+    return {
+      ...arena,
+      theme: { ...arena.theme },
+      maxTrophies,
+      nextName: next ? next.name : null,
+      status,
+      pct,
+      remainingToNext,
+      cards
+    };
+  });
+}
+
 module.exports = {
   ARENAS,
   getArenaForTrophies,
   getArenaProgress,
-  getMatchArena
+  getMatchArena,
+  getArenaRoad
 };

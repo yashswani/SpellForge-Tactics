@@ -9,7 +9,13 @@
     obsidian: { main1: '#475569', main2: '#1e293b', main3: '#020617', inner: '#0f172a', trim1: '#e2e8f0', trim2: '#64748b', shoulder: '#334155', eye1: '#38bdf8', eye2: '#f43f5e' },
     robe_ash: { main1: '#78716c', main2: '#44403c', main3: '#1c1917', inner: '#292524', trim1: '#fdba74', trim2: '#a8a29e', shoulder: '#57534e', eye1: '#fed7aa', eye2: '#fb923c' },
     robe_tide: { main1: '#06b6d4', main2: '#0e7490', main3: '#082f49', inner: '#164e63', trim1: '#a5f3fc', trim2: '#22d3ee', shoulder: '#0891b2', eye1: '#ecfeff', eye2: '#67e8f9' },
-    robe_astral: { main1: '#4338ca', main2: '#312e81', main3: '#0f172a', inner: '#1e1b4b', trim1: '#fde047', trim2: '#f59e0b', shoulder: '#3730a3', eye1: '#fef08a', eye2: '#f472b6' }
+    robe_astral: { main1: '#4338ca', main2: '#312e81', main3: '#0f172a', inner: '#1e1b4b', trim1: '#fde047', trim2: '#f59e0b', shoulder: '#3730a3', eye1: '#fef08a', eye2: '#f472b6' },
+    robe_sage: { main1: '#65a30d', main2: '#3f6212', main3: '#1a2e05', inner: '#27400d', trim1: '#d9f99d', trim2: '#84cc16', shoulder: '#4d7c0f', eye1: '#ecfccb', eye2: '#bef264' },
+    robe_slate: { main1: '#94a3b8', main2: '#475569', main3: '#1e293b', inner: '#334155', trim1: '#f1f5f9', trim2: '#64748b', shoulder: '#64748b', eye1: '#f8fafc', eye2: '#cbd5e1' },
+    robe_amber: { main1: '#f59e0b', main2: '#b45309', main3: '#451a03', inner: '#78350f', trim1: '#fef3c7', trim2: '#fbbf24', shoulder: '#d97706', eye1: '#fef08a', eye2: '#fb923c' },
+    robe_coral: { main1: '#fb7185', main2: '#be123c', main3: '#4c0519', inner: '#881337', trim1: '#ffe4e6', trim2: '#f43f5e', shoulder: '#e11d48', eye1: '#fff1f2', eye2: '#fda4af' },
+    robe_nebula: { main1: '#d946ef', main2: '#701a75', main3: '#2e1065', inner: '#4a044e', trim1: '#f5d0fe', trim2: '#a855f7', shoulder: '#a21caf', eye1: '#f0abfc', eye2: '#67e8f9' },
+    robe_frostking: { main1: '#38bdf8', main2: '#0369a1', main3: '#082f49', inner: '#0c4a6e', trim1: '#e0f2fe', trim2: '#7dd3fc', shoulder: '#0284c7', eye1: '#ffffff', eye2: '#bae6fd' }
   };
 
   function renderRobeDetail(robeId) {
@@ -32,6 +38,24 @@
         '<polygon points="75,112 78,120 86,120 79,125 82,133 75,128 68,133 71,125 64,120 72,120" fill="#fef08a"/>' +
         '<circle cx="58" cy="146" r="2.2" fill="#fde047"/><circle cx="92" cy="142" r="2" fill="#f9a8d4"/><circle cx="88" cy="160" r="1.8" fill="#fef08a"/>'
       );
+    }
+    if (robeId === 'robe_sage') {
+      return '<path d="M54 132 Q76 122 98 132" fill="none" stroke="#d9f99d" stroke-width="2.2"/><path d="M76 126 Q86 142 76 158 Q66 142 76 126 Z" fill="#bef264" opacity="0.75"/>';
+    }
+    if (robeId === 'robe_slate') {
+      return '<rect x="66" y="106" width="18" height="62" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="4 4"/><line x1="46" y1="148" x2="106" y2="148" stroke="#e2e8f0" stroke-width="2"/>';
+    }
+    if (robeId === 'robe_amber') {
+      return '<polygon points="76,112 90,136 76,160 62,136" fill="none" stroke="#fef3c7" stroke-width="2.2"/><circle cx="76" cy="136" r="6" fill="#fde047"/>';
+    }
+    if (robeId === 'robe_coral') {
+      return '<path d="M46 156 Q60 138 76 156 Q92 138 106 156" fill="none" stroke="#ffe4e6" stroke-width="2.2"/><circle cx="62" cy="126" r="3" fill="#fda4af"/><circle cx="90" cy="126" r="3" fill="#fda4af"/>';
+    }
+    if (robeId === 'robe_nebula') {
+      return '<ellipse cx="76" cy="136" rx="22" ry="10" transform="rotate(-18 76 136)" fill="none" stroke="#f5d0fe" stroke-width="2"/><circle cx="62" cy="124" r="2.5" fill="#67e8f9"/><circle cx="92" cy="148" r="2.5" fill="#f0abfc"/>';
+    }
+    if (robeId === 'robe_frostking') {
+      return '<path d="M48 168 L58 138 L68 168 M84 168 L94 138 L104 168" fill="none" stroke="#e0f2fe" stroke-width="2"/><polygon points="76,108 86,128 76,148 66,128" fill="#bae6fd" stroke="#0284c7" stroke-width="1.3"/>';
     }
     return '';
   }
@@ -97,6 +121,50 @@
         '<polygon points="34,54 39,46 44,54 39,62" fill="#67e8f9"/>'
       );
     }
+    if (auraId === 'aura_pebble') {
+      return (
+        `<circle cx="82" cy="116" r="68" fill="url(#${gid})" opacity="0.5"/>` +
+        '<ellipse cx="76" cy="176" rx="58" ry="11" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 6"/>' +
+        '<rect x="26" y="132" width="8" height="8" rx="2" fill="#a8a29e"/><rect x="138" y="122" width="7" height="7" rx="2" fill="#d6d3d1"/><rect x="34" y="88" width="6" height="6" rx="2" fill="#78716c"/>'
+      );
+    }
+    if (auraId === 'aura_spark') {
+      return (
+        `<circle cx="86" cy="106" r="72" fill="url(#${gid})" opacity="0.64"/>` +
+        '<ellipse cx="76" cy="176" rx="56" ry="10" fill="none" stroke="#fbbf24" stroke-width="2"/>' +
+        '<circle cx="30" cy="70" r="3.2" fill="#fde047"/><circle cx="146" cy="96" r="3" fill="#fbbf24"/><circle cx="42" cy="144" r="2.6" fill="#fef08a"/><circle cx="136" cy="150" r="2.6" fill="#fde047"/>'
+      );
+    }
+    if (auraId === 'aura_frost') {
+      return (
+        `<circle cx="86" cy="104" r="74" fill="url(#${gid})" opacity="0.72"/>` +
+        '<ellipse cx="76" cy="176" rx="60" ry="12" fill="none" stroke="#67e8f9" stroke-width="2.4"/>' +
+        '<g stroke="#e0f2fe" stroke-width="2"><line x1="28" y1="90" x2="40" y2="90"/><line x1="34" y1="84" x2="34" y2="96"/><line x1="138" y1="74" x2="150" y2="74"/><line x1="144" y1="68" x2="144" y2="80"/></g>'
+      );
+    }
+    if (auraId === 'aura_crimson') {
+      return (
+        `<circle cx="86" cy="104" r="76" fill="url(#${gid})" opacity="0.76"/>` +
+        '<ellipse cx="76" cy="176" rx="60" ry="12" fill="none" stroke="#ef4444" stroke-width="2.6"/>' +
+        '<path d="M26 164 Q20 132 36 116 Q32 138 42 152 Z" fill="#ef4444"/><path d="M144 162 Q154 128 136 112 Q142 136 130 150 Z" fill="#f97316"/>'
+      );
+    }
+    if (auraId === 'aura_galaxy') {
+      return (
+        `<circle cx="86" cy="102" r="78" fill="url(#${gid})" opacity="0.82"/>` +
+        '<ellipse cx="80" cy="102" rx="70" ry="26" transform="rotate(-22 80 102)" fill="none" stroke="#e9d5ff" stroke-width="2" stroke-dasharray="10 6"/>' +
+        '<ellipse cx="80" cy="102" rx="66" ry="22" transform="rotate(20 80 102)" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="6 8"/>' +
+        '<circle cx="24" cy="120" r="3.4" fill="#fde047"/><circle cx="144" cy="84" r="3.8" fill="#f472b6"/>'
+      );
+    }
+    if (auraId === 'aura_aurora') {
+      return (
+        `<circle cx="86" cy="98" r="78" fill="url(#${gid})" opacity="0.8"/>` +
+        '<path d="M16 74 Q54 22 92 66 T160 54" fill="none" stroke="#2dd4bf" stroke-width="8" opacity="0.38" stroke-linecap="round"/>' +
+        '<path d="M18 96 Q60 44 98 88 T158 76" fill="none" stroke="#a855f7" stroke-width="6" opacity="0.34" stroke-linecap="round"/>' +
+        '<ellipse cx="76" cy="176" rx="60" ry="11" fill="none" stroke="#5eead4" stroke-width="2.2"/>'
+      );
+    }
     return (
       `<ellipse cx="76" cy="176" rx="54" ry="11" fill="#38bdf8" opacity="0.22"/>` +
       `<ellipse cx="76" cy="176" rx="40" ry="7" fill="#090c18" opacity="0.8"/>`
@@ -111,6 +179,12 @@
     if (auraId === 'aura_mist') return '#cbd5e1';
     if (auraId === 'aura_storm') return '#38bdf8';
     if (auraId === 'aura_prism') return '#f472b6';
+    if (auraId === 'aura_pebble') return '#a8a29e';
+    if (auraId === 'aura_spark') return '#fbbf24';
+    if (auraId === 'aura_frost') return '#67e8f9';
+    if (auraId === 'aura_crimson') return '#ef4444';
+    if (auraId === 'aura_galaxy') return '#c084fc';
+    if (auraId === 'aura_aurora') return '#2dd4bf';
     return '#38bdf8';
   }
 
@@ -161,6 +235,24 @@
         '<path d="M62 60 L54 42 L72 52 L80 28 L88 52 L106 42 L98 60 Z" fill="#fbbf24"/>' +
         '<circle cx="80" cy="52" r="4.2" fill="#fef08a" stroke="#b91c1c" stroke-width="1.2"/>'
       );
+    }
+    if (hatId === 'hat_beret') {
+      return '<ellipse cx="76" cy="50" rx="30" ry="13" transform="rotate(-10 76 50)" fill="#475569" stroke="#cbd5e1" stroke-width="1.5"/><circle cx="72" cy="36" r="4" fill="#e2e8f0"/>';
+    }
+    if (hatId === 'hat_bandana') {
+      return '<path d="M52 60 Q80 42 108 60 L108 70 Q80 56 52 70 Z" fill="#dc2626" stroke="#fecaca" stroke-width="1.4"/><path d="M52 64 L34 74 L38 82 L56 70 Z" fill="#b91c1c"/>';
+    }
+    if (hatId === 'hat_mitre') {
+      return '<path d="M54 64 Q56 26 80 16 Q104 26 106 64 Z" fill="#eab308" stroke="#fef9c3" stroke-width="1.8"/><line x1="80" y1="22" x2="80" y2="58" stroke="#fffbeb" stroke-width="3"/><line x1="66" y1="40" x2="94" y2="40" stroke="#fffbeb" stroke-width="3"/>';
+    }
+    if (hatId === 'hat_plume') {
+      return '<path d="M50 64 Q64 38 106 48 L108 64 Z" fill="#0ea5e9" stroke="#bae6fd" stroke-width="1.6"/><path d="M96 48 Q116 20 128 32 Q112 40 102 52 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.2"/>';
+    }
+    if (hatId === 'hat_eclipse') {
+      return '<circle cx="80" cy="32" r="14" fill="#0f172a" stroke="#c084fc" stroke-width="2.4"/><path d="M52 64 L60 40 L72 52 L80 42 L88 52 L100 40 L108 64 Z" fill="#7e22ce" stroke="#e9d5ff" stroke-width="1.5"/>';
+    }
+    if (hatId === 'hat_seraph') {
+      return '<path d="M54 60 L26 24 L52 38 L66 56 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/><path d="M106 60 L134 24 L108 38 L94 56 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/><rect x="54" y="54" width="52" height="10" rx="4" fill="#facc15" stroke="#fffbeb" stroke-width="1.4"/>';
     }
     return `<path d="M46 76 Q42 50 72 34 L94 16 L88 46 Q104 54 100 78 Z" fill="${r.shoulder}" stroke="${r.trim1}" stroke-width="1.5"/>`;
   }
@@ -218,6 +310,24 @@
         '<path d="M114 26 Q128 20 136 32" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round"/>'
       );
     }
+    if (staffId === 'staff_brass') {
+      return `<circle cx="122" cy="40" r="18" fill="url(#${orbGrad})"/>` + '<rect x="112" y="28" width="20" height="20" rx="4" fill="#ca8a04" stroke="#fef08a" stroke-width="1.8"/><circle cx="122" cy="38" r="5" fill="#fef9c3"/>';
+    }
+    if (staffId === 'staff_bamboo') {
+      return `<circle cx="122" cy="38" r="20" fill="url(#${orbGrad})"/>` + '<rect x="117" y="16" width="10" height="36" rx="4" fill="#65a30d" stroke="#d9f99d" stroke-width="1.5"/><line x1="115" y1="28" x2="129" y2="28" stroke="#ecfccb" stroke-width="2"/><line x1="115" y1="40" x2="129" y2="40" stroke="#ecfccb" stroke-width="2"/>';
+    }
+    if (staffId === 'staff_amethyst') {
+      return `<circle cx="122" cy="38" r="24" fill="url(#${orbGrad})"/>` + '<polygon points="122,12 135,34 128,54 116,54 109,34" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.6"/><polygon points="122,20 129,34 122,46 115,34" fill="#e9d5ff"/>';
+    }
+    if (staffId === 'staff_coral') {
+      return `<circle cx="122" cy="38" r="22" fill="url(#${orbGrad})"/>` + '<path d="M108 32 Q112 52 122 52 Q132 52 136 32" fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/><circle cx="122" cy="32" r="8" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.6"/>';
+    }
+    if (staffId === 'staff_starfall') {
+      return `<circle cx="122" cy="36" r="26" fill="url(#${orbGrad})"/>` + '<polygon points="122,12 128,28 145,28 131,38 136,54 122,44 108,54 113,38 99,28 116,28" fill="#facc15" stroke="#fffbeb" stroke-width="1.5"/>';
+    }
+    if (staffId === 'staff_hydra') {
+      return `<circle cx="122" cy="36" r="24" fill="url(#${orbGrad})"/>` + '<path d="M108 48 Q104 20 122 14 Q140 20 136 48 Q128 32 122 38 Q116 32 108 48 Z" fill="#14b8a6" stroke="#ccfbf1" stroke-width="1.5"/><circle cx="122" cy="28" r="5" fill="#fde047"/>';
+    }
     return (
       `<circle cx="122" cy="40" r="24" fill="url(#${orbGrad})"/>` +
       '<polygon points="122,22 132,40 122,58 112,40" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>' +
@@ -233,6 +343,12 @@
     if (staffId === 'staff_oak') return '#a3e635';
     if (staffId === 'staff_frost') return '#67e8f9';
     if (staffId === 'staff_eclipse') return '#f43f5e';
+    if (staffId === 'staff_brass') return '#facc15';
+    if (staffId === 'staff_bamboo') return '#a3e635';
+    if (staffId === 'staff_amethyst') return '#c084fc';
+    if (staffId === 'staff_coral') return '#fb7185';
+    if (staffId === 'staff_starfall') return '#fde047';
+    if (staffId === 'staff_hydra') return '#2dd4bf';
     return '#38bdf8';
   }
 

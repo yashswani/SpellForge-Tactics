@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const authCheck = require('../middleware/authCheck');
-const { getChestItems, resolveAvatar } = require('../game/avatar');
+const { getShopItems, resolveAvatar } = require('../game/avatar');
 const { getChestEligibleUnownedCards } = require('../game/cards');
 const {
   getItemPrice,
@@ -30,6 +30,7 @@ function enrichOffers(offers, ownedItemSet, unlockedCardSet) {
         slot: cat.slot,
         name: cat.name,
         rarity: cat.rarity,
+        source: cat.source,
         color: cat.color,
         price: getItemPrice(cat.rarity),
         owned: ownedItemSet.has(cat.id)
@@ -90,7 +91,7 @@ router.get('/', authCheck, async (req, res) => {
         bestTrophies,
         ownedItemIds,
         unlockedCardIds,
-        allChestItems: getChestItems()
+        allShopItems: getShopItems()
       });
       await pool.query(
         `INSERT INTO shop_offers (user_id, day, offers)
@@ -106,7 +107,7 @@ router.get('/', authCheck, async (req, res) => {
     }
 
     const { itemOffers, cardOffers } = enrichOffers(offers, ownedItemSet, unlockedCardSet);
-    const hasUnownedItems = getChestItems().some((item) => !ownedItemSet.has(item.id));
+    const hasUnownedItems = getShopItems().some((item) => !ownedItemSet.has(item.id));
     const hasEligibleCards = getChestEligibleUnownedCards(bestTrophies, unlockedCardIds).length > 0;
 
     res.render('shop', {
@@ -120,7 +121,7 @@ router.get('/', authCheck, async (req, res) => {
       cardOffers,
       emptyItemsReason: hasUnownedItems
         ? 'No item offers available today. Check back after the daily reset.'
-        : 'You own every chest avatar item! Visit the avatar editor to equip them.',
+        : 'You own every shop and chest avatar item! Visit the avatar editor to equip them.',
       emptyCardsReason: bestTrophies < 100
         ? 'Reach 100 Sigils to unlock chest-only card offers in the shop.'
         : (hasEligibleCards

@@ -60,21 +60,21 @@
           <span class="sf-record-loss">Losses: <%= losses %></span>
         </div>
 
-        <div class="sf-arena-progress" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="Current arena">
+        <a href="/arena/road" class="sf-arena-progress sf-arena-link" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="View Arena Road">
           <div class="sf-arena-prog-row">
             <span class="sf-arena-name">Arena <%= arenaProgress.current.id %> of 5: <%= arenaProgress.current.name %></span>
           </div>
           <div class="sf-arena-goal">
             <% if (arenaProgress.next) { %>
-              <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> Sigils to <%= arenaProgress.next.name %>
+              <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> Sigils to <%= arenaProgress.next.name %> • Road ›
             <% } else { %>
-              Highest arena
+              Highest arena • Road ›
             <% } %>
           </div>
           <div class="sf-arena-bar-track">
             <div class="sf-arena-bar-fill" style="width: <%= arenaProgress.pct %>%;"></div>
           </div>
-        </div>
+        </a>
       </div>
 
       <div class="sf-lobby-right">

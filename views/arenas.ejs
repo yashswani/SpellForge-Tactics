@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Arena Road - SpellForge Tactics</title>
+  <link rel="stylesheet" href="/css/menu.css">
+</head>
+<body class="sf-menu-body">
+  <main class="sf-menu-shell sf-road-shell">
+    <header class="sf-lobby-top sf-deck-top">
+      <div class="sf-deck-head-left">
+        <span class="sf-deck-head-title">Arena Road</span>
+        <span class="sf-deck-head-user"><%= username %></span>
+      </div>
+      <div class="sf-currency-group">
+        <div class="sf-counter sf-counter--trophy sf-counter--sm" aria-label="Sigils">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.28)"/>
+            <circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <span><%= trophies %></span>
+        </div>
+        <a href="/lobby" class="sf-btn sf-btn-ghost sf-lb-back">Back</a>
+      </div>
+    </header>
+
+    <section class="sf-menu-panel sf-road-summary" style="--arena-accent: <%= arenaProgress.current.theme.accent %>;" aria-label="Current arena progress">
+      <div class="sf-road-summary-row">
+        <strong>Arena <%= arenaProgress.current.id %> of 5: <%= arenaProgress.current.name %></strong>
+        <span class="sf-road-summary-goal">
+          <% if (arenaProgress.next) { %>
+            <%= arenaProgress.next.minTrophies - arenaProgress.trophies %> Sigils to <%= arenaProgress.next.name %>
+          <% } else { %>
+            Highest arena
+          <% } %>
+        </span>
+      </div>
+      <div class="sf-arena-bar-track">
+        <div class="sf-arena-bar-fill" style="width: <%= arenaProgress.pct %>%;"></div>
+      </div>
+    </section>
+
+    <div class="sf-sb-wrap sf-road-scroll-wrap">
+      <div class="sf-road-scroll" data-sf-scrollbar="static">
+        <% road.forEach((arena) => { %>
+          <article class="sf-menu-panel sf-road-card is-<%= arena.status %>" style="--arena-accent: <%= arena.theme.accent %>; --arena-sky-top: <%= arena.theme.skyTop %>; --arena-sky-mid: <%= arena.theme.skyMid %>; --arena-sky-glow: <%= arena.theme.skyGlow %>; --arena-floor-top: <%= arena.theme.floorTop %>; --arena-floor-bottom: <%= arena.theme.floorBottom %>;">
+            <div class="sf-road-banner">
+              <svg class="sf-road-banner-svg" viewBox="0 0 360 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <linearGradient id="roadSky<%= arena.id %>" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="<%= arena.theme.skyTop %>"/>
+                    <stop offset="65%" stop-color="<%= arena.theme.skyMid %>"/>
+                    <stop offset="100%" stop-color="<%= arena.theme.skyGlow %>"/>
+                  </linearGradient>
+                  <linearGradient id="roadFloor<%= arena.id %>" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="<%= arena.theme.floorTop %>"/>
+                    <stop offset="100%" stop-color="<%= arena.theme.floorBottom %>"/>
+                  </linearGradient>
+                </defs>
+                <rect width="360" height="48" fill="url(#roadSky<%= arena.id %>)"/>
+                <ellipse cx="180" cy="48" rx="115" ry="18" fill="<%= arena.theme.accent %>" opacity="0.28"/>
+                <rect y="48" width="360" height="24" fill="url(#roadFloor<%= arena.id %>)"/>
+                <line x1="0" y1="48" x2="360" y2="48" stroke="<%= arena.theme.line %>" stroke-width="2" opacity="0.85"/>
+                <circle cx="52" cy="18" r="2" fill="#ffffff" opacity="0.7"/>
+                <circle cx="308" cy="14" r="1.8" fill="#ffffff" opacity="0.65"/>
+                <circle cx="240" cy="24" r="1.5" fill="#ffffff" opacity="0.5"/>
+              </svg>
+              <div class="sf-road-banner-overlay">
+                <div>
+                  <div class="sf-road-arena-num">Arena <%= arena.id %></div>
+                  <h2 class="sf-road-arena-name"><%= arena.name %></h2>
+                </div>
+                <span class="sf-road-status is-<%= arena.status %>">
+                  <%= arena.status === 'current' ? 'Current' : (arena.status === 'reached' ? 'Reached' : 'Locked') %>
+                </span>
+              </div>
+            </div>
+
+            <div class="sf-road-meta">
+              <span class="sf-road-req">
+                <% if (arena.maxTrophies !== null) { %>
+                  <%= arena.minTrophies %> – <%= arena.maxTrophies %> Sigils
+                <% } else { %>
+                  <%= arena.minTrophies %>+ Sigils
+                <% } %>
+              </span>
+              <% if (arena.status === 'current' && arena.remainingToNext !== null) { %>
+                <span class="sf-road-next"><%= arena.remainingToNext %> to <%= arena.nextName %></span>
+              <% } else if (arena.status === 'current') { %>
+                <span class="sf-road-next">Highest arena</span>
+              <% } else if (arena.status === 'locked') { %>
+                <span class="sf-road-next"><%= Math.max(0, arena.minTrophies - trophies) %> Sigils away</span>
+              <% } else { %>
+                <span class="sf-road-next">Completed</span>
+              <% } %>
+            </div>
+
+            <div class="sf-arena-bar-track sf-road-bar">
+              <div class="sf-arena-bar-fill" style="width: <%= arena.pct %>%;"></div>
+            </div>
+
+            <div class="sf-road-cards-wrap">
+              <div class="sf-road-cards-head">Cards in this range (<%= arena.cards.length %>)</div>
+              <div class="sf-road-cards">
+                <% arena.cards.forEach((card) => { %>
+                  <div class="sf-road-chip is-<%= card.element.toLowerCase() %><%= card.owned ? ' is-owned' : '' %><%= card.chestOnly ? ' is-chest' : '' %>">
+                    <span class="sf-road-chip-mana"><%= card.manaCost %></span>
+                    <span class="sf-road-chip-name"><%= card.name %></span>
+                    <span class="sf-road-chip-tag">
+                      <%= card.owned ? 'Owned' : (card.chestOnly ? 'Chest' : card.unlockTrophies) %>
+                    </span>
+                  </div>
+                <% }); %>
+              </div>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    </div>
+
+    <nav class="sf-bottom-nav" aria-label="Main navigation">
+      <a href="/lobby" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"/>
+          <path d="M5 9.5V20h14V9.5"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/deck" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="6" width="11" height="14" rx="2"/>
+          <path d="M9 6V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>
+        </svg>
+        <span>Deck</span>
+      </a>
+      <a href="/shop" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 7h12l1.5 13h-15L6 7z"/>
+          <path d="M9 7a3 3 0 0 1 6 0"/>
+        </svg>
+        <span>Shop</span>
+      </a>
+      <a href="/leaderboard" class="sf-nav-item" aria-label="Leaderboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.2)"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
+        </svg>
+        <span>Ranks</span>
+      </a>
+      <a href="/logout" class="sf-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span>Logout</span>
+      </a>
+    </nav>
+  </main>
+
+  <script src="/js/scrollbar.js"></script>
+</body>
+</html>

@@ -11,12 +11,16 @@
 
   let pendingOffer = null;
   let buying = false;
+  let activeCategory = 'ALL';
 
   const goldEl = document.getElementById('shopGoldValue');
   const timerEl = document.getElementById('shopResetTimer');
   const statusEl = document.getElementById('shopStatus');
+  const itemsSection = document.getElementById('shopItemsSection');
+  const cardsSection = document.getElementById('shopCardsSection');
   const itemGrid = document.getElementById('shopItemGrid');
   const cardGrid = document.getElementById('shopCardGrid');
+  const tabs = Array.from(document.querySelectorAll('.sf-shop-tabs .sf-filter-btn'));
 
   const modalEl = document.getElementById('shopConfirmModal');
   const modalTitleEl = document.getElementById('shopModalTitle');
@@ -75,23 +79,44 @@
 
   function renderItems() {
     if (!itemGrid) return;
+    if (itemsSection) {
+      itemsSection.hidden = activeCategory === 'card';
+    }
+    if (activeCategory === 'card') return;
+
     itemGrid.innerHTML = '';
-    if (itemOffers.length === 0) {
+    const filtered = activeCategory === 'ALL'
+      ? itemOffers
+      : itemOffers.filter((offer) => offer.slot === activeCategory);
+
+    if (filtered.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'sf-shop-empty';
-      empty.textContent = data.emptyItemsReason || 'No avatar items available today.';
+      empty.textContent = activeCategory === 'ALL'
+        ? (data.emptyItemsReason || 'No avatar items available today.')
+        : `No ${activeCategory} offers available today. Check back after the daily reset.`;
       itemGrid.appendChild(empty);
       return;
     }
 
-    for (const offer of itemOffers) {
+    for (const offer of filtered) {
       const card = document.createElement('article');
       card.className = `sf-shop-card is-item is-${offer.rarity}${offer.owned ? ' is-owned' : ''}`;
 
+      const badges = document.createElement('div');
+      badges.className = 'sf-shop-badges';
       const rarity = document.createElement('span');
       rarity.className = `sf-item-rarity is-${offer.rarity}`;
       rarity.textContent = capitalize(offer.rarity);
-      card.appendChild(rarity);
+      badges.appendChild(rarity);
+
+      if (offer.source === 'shop') {
+        const srcTag = document.createElement('span');
+        srcTag.className = 'sf-shop-source-tag';
+        srcTag.textContent = 'Shop';
+        badges.appendChild(srcTag);
+      }
+      card.appendChild(badges);
 
       const art = document.createElement('div');
       art.className = 'sf-shop-item-mage';
@@ -118,6 +143,12 @@
 
   function renderCards() {
     if (!cardGrid) return;
+    const showCards = activeCategory === 'ALL' || activeCategory === 'card';
+    if (cardsSection) {
+      cardsSection.hidden = !showCards;
+    }
+    if (!showCards) return;
+
     cardGrid.innerHTML = '';
     if (cardOffers.length === 0) {
       const empty = document.createElement('p');
@@ -214,6 +245,19 @@
     const rem = Math.max(0, Math.ceil((resetAtMs - Date.now()) / 1000));
     timerEl.textContent = rem > 0 ? `Resets in ${formatCountdown(rem)}` : 'Resetting soon — refresh';
   }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeCategory = tab.dataset.category || 'ALL';
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      renderItems();
+      renderCards();
+    });
+  });
 
   if (cancelBtn) cancelBtn.addEventListener('click', closeConfirmModal);
   if (confirmBtn) confirmBtn.addEventListener('click', confirmPurchase);

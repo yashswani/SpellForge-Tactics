@@ -42,20 +42,29 @@
       <span id="shopStatus" class="sf-deck-status hidden" role="status" aria-live="polite"></span>
     </div>
 
+    <div class="sf-shop-tabs" role="tablist" aria-label="Shop categories">
+      <button type="button" class="sf-filter-btn is-active" data-category="ALL" role="tab" aria-selected="true">All</button>
+      <button type="button" class="sf-filter-btn" data-category="robe" role="tab" aria-selected="false">Robes</button>
+      <button type="button" class="sf-filter-btn" data-category="hat" role="tab" aria-selected="false">Hats</button>
+      <button type="button" class="sf-filter-btn" data-category="staff" role="tab" aria-selected="false">Staffs</button>
+      <button type="button" class="sf-filter-btn" data-category="aura" role="tab" aria-selected="false">Auras</button>
+      <button type="button" class="sf-filter-btn" data-category="card" role="tab" aria-selected="false">Cards</button>
+    </div>
+
     <div class="sf-sb-wrap sf-shop-scroll-wrap">
       <div class="sf-shop-scroll" data-sf-scrollbar="static">
-        <section class="sf-menu-panel sf-shop-section" aria-label="Daily avatar items">
+        <section id="shopItemsSection" class="sf-menu-panel sf-shop-section" aria-label="Daily avatar items">
           <div class="sf-shop-section-head">
             <h2 class="sf-section-heading">Avatar Items</h2>
-            <span class="sf-shop-sub">Up to 4 daily</span>
+            <span class="sf-shop-sub">Up to 8 daily</span>
           </div>
           <div id="shopItemGrid" class="sf-shop-grid sf-shop-grid--items"></div>
         </section>
 
-        <section class="sf-menu-panel sf-shop-section" aria-label="Daily spell cards">
+        <section id="shopCardsSection" class="sf-menu-panel sf-shop-section" aria-label="Daily spell cards">
           <div class="sf-shop-section-head">
             <h2 class="sf-section-heading">Spell Cards</h2>
-            <span class="sf-shop-sub">Up to 3 daily</span>
+            <span class="sf-shop-sub">Up to 4 daily</span>
           </div>
           <div id="shopCardGrid" class="sf-shop-grid sf-shop-grid--cards"></div>
         </section>

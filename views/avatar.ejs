@@ -95,14 +95,23 @@
       const tabs = Array.from(document.querySelectorAll('.sf-avatar-tabs .sf-filter-btn'));
 
       function isLockedItem(item) {
-        return Boolean(item && item.source === 'chest' && !ownedSet.has(item.id));
+        return Boolean(item && (item.source === 'chest' || item.source === 'shop') && !ownedSet.has(item.id));
+      }
+
+      function getLockedReason(item) {
+        return item && item.source === 'shop' ? 'Sold in shop' : 'Found in chests';
+      }
+
+      function getLockedSelectedItem() {
+        for (const slot of Object.keys(catalog)) {
+          const item = (catalog[slot] || []).find((entry) => entry.id === current[slot]);
+          if (isLockedItem(item)) return item;
+        }
+        return null;
       }
 
       function hasLockedSelected() {
-        return Object.keys(catalog).some((slot) => {
-          const item = (catalog[slot] || []).find((entry) => entry.id === current[slot]);
-          return isLockedItem(item);
-        });
+        return Boolean(getLockedSelectedItem());
       }
 
       function syncSaveButton() {
@@ -152,7 +161,7 @@
           label.textContent = item.name;
           body.appendChild(label);
 
-          if (item.source === 'chest' && item.rarity) {
+          if ((item.source === 'chest' || item.source === 'shop') && item.rarity) {
             const meta = document.createElement('span');
             meta.className = 'sf-item-meta';
 
@@ -164,7 +173,7 @@
             if (locked) {
               const lockLabel = document.createElement('span');
               lockLabel.className = 'sf-item-lock-label';
-              lockLabel.textContent = 'Found in chests';
+              lockLabel.textContent = getLockedReason(item);
               meta.appendChild(lockLabel);
             }
 
@@ -175,8 +184,10 @@
 
           btn.addEventListener('click', () => {
             current[activeSlot] = item.id;
-            if (hasLockedSelected()) {
-              setStatus('Previewing locked item — found in chests', 'error');
+            const lockedItem = getLockedSelectedItem();
+            if (lockedItem) {
+              const where = lockedItem.source === 'shop' ? 'sold in shop' : 'found in chests';
+              setStatus(`Previewing locked item — ${where}`, 'error');
             } else {
               setStatus('', 'info');
             }

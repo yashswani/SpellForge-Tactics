@@ -1,5 +1,5 @@
 const { ALL_CARDS, isChestOnlyCard, getChestEligibleUnownedCards } = require('./cards');
-const { getChestItems } = require('./avatar');
+const { AVATAR_SLOTS, getShopItems } = require('./avatar');
 
 const ITEM_PRICES = {
   common: 200,
@@ -7,8 +7,8 @@ const ITEM_PRICES = {
   epic: 1200
 };
 
-const MAX_ITEM_OFFERS = 4;
-const MAX_CARD_OFFERS = 3;
+const MAX_ITEM_OFFERS = 8;
+const MAX_CARD_OFFERS = 4;
 const CARD_BASE_PRICE = 200;
 const CARD_TIER_STEP_PRICE = 50;
 
@@ -52,56 +52,89 @@ function getSecondsUntilUtcReset(now = new Date()) {
   return Math.max(0, Math.ceil((nextMidnight - date.getTime()) / 1000));
 }
 
-function pickRandomSubset(list, count, rng = Math.random) {
+function shuffleWithRng(list, rng = Math.random) {
   const copy = list.slice();
   for (let i = copy.length - 1; i > 0; i--) {
     const r = Math.max(0, Math.min(0.9999999999, Number(rng())));
     const j = Math.floor(r * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return copy.slice(0, Math.min(count, copy.length));
+  return copy;
+}
+
+function pickDailyItems(itemPool, maxCount, rng = Math.random) {
+  const picked = [];
+  const pickedIds = new Set();
+
+  const slots = shuffleWithRng(AVATAR_SLOTS, rng);
+  for (const slot of slots) {
+    if (picked.length >= maxCount) break;
+    const slotItems = itemPool.filter((item) => item.slot === slot);
+    if (slotItems.length > 0) {
+      const shuffled = shuffleWithRng(slotItems, rng);
+      picked.push(shuffled[0]);
+      pickedIds.add(shuffled[0].id);
+    }
+  }
+
+  if (picked.length < maxCount) {
+    const rest = shuffleWithRng(
+      itemPool.filter((item) => !pickedIds.has(item.id)),
+      rng
+    );
+    for (const item of rest) {
+      if (picked.length >= maxCount) break;
+      picked.push(item);
+      pickedIds.add(item.id);
+    }
+  }
+
+  return picked;
 }
 
 function generateDailyOffers({
   bestTrophies = 0,
   ownedItemIds = [],
   unlockedCardIds = [],
-  allChestItems = getChestItems(),
+  allShopItems = getShopItems(),
   rng = Math.random
 } = {}) {
   const ownedItemSet = ownedItemIds instanceof Set
     ? ownedItemIds
     : new Set(Array.from(ownedItemIds || [], String));
 
-  const itemPool = (Array.isArray(allChestItems) ? allChestItems : []).filter((item) =>
+  const itemPool = (Array.isArray(allShopItems) ? allShopItems : []).filter((item) =>
     item &&
-    item.source === 'chest' &&
+    (item.source === 'chest' || item.source === 'shop') &&
     getItemPrice(item.rarity) !== null &&
     !ownedItemSet.has(item.id)
   );
 
-  const items = pickRandomSubset(itemPool, MAX_ITEM_OFFERS, rng).map((item) => ({
+  const items = pickDailyItems(itemPool, MAX_ITEM_OFFERS, rng).map((item) => ({
     type: 'item',
     id: item.id,
     slot: item.slot,
     name: item.name,
     rarity: item.rarity,
+    source: item.source,
     color: item.color,
     price: getItemPrice(item.rarity)
   }));
 
   const cardPool = getChestEligibleUnownedCards(bestTrophies, unlockedCardIds);
-  const cards = pickRandomSubset(cardPool, MAX_CARD_OFFERS, rng).map((card) => ({
-    type: 'card',
-    id: card.id,
-    name: card.name,
-    element: card.element,
-    manaCost: card.manaCost,
-    effectType: card.effectType,
-    value: card.value,
-    unlockTrophies: card.unlockTrophies,
-    price: getCardPrice(card)
-  }));
+  const cards = shuffleWithRng(cardPool, rng)
+    .slice(0, Math.min(MAX_CARD_OFFERS, cardPool.length))
+    .map((card) => ({
+      type: 'card',
+      id: card.id,
+      name: card.name,
+      element: card.element,
+      manaCost: card.manaCost,
+      effectType: card.effectType,
+      value: card.value,
+      unlockTrophies: card.unlockTrophies,
+      price: getCardPrice(card)
+    }));
 
   return { items, cards };
 }
@@ -129,7 +162,7 @@ function findOffer(offers, type, rawId) {
 
 function getCatalogItem(itemId) {
   if (typeof itemId !== 'string') return null;
-  return getChestItems().find((item) => item.id === itemId) || null;
+  return getShopItems().find((item) => item.id === itemId) || null;
 }
 
 function getCatalogChestCard(cardId) {
