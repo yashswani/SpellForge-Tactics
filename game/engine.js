@@ -260,6 +260,7 @@ function getPlayerView(duel, viewerId) {
   }
 
   const phase = duel.phase || 'play';
+  const viewer = duel.players[viewerId];
   const myPick = duel.toss && duel.toss.picks && Object.prototype.hasOwnProperty.call(duel.toss.picks, viewerId)
     ? duel.toss.picks[viewerId]
     : null;
@@ -274,6 +275,7 @@ function getPlayerView(duel, viewerId) {
     turnNumber: duel.turnNumber,
     playerIds: [...duel.playerIds],
     players,
+    manaCardUsed: Boolean(viewer && viewer.manaCardPlayedThisTurn),
     toss: {
       myPick,
       remainingMs

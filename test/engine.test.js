@@ -179,7 +179,8 @@ test('getPlayerView hides opponent hand, both decks, discard piles, and socketId
 
   const view = getPlayerView(duel, 1);
   assert.notEqual(view, duel);
-  assert.deepEqual(Object.keys(view).sort(), ['phase', 'playerIds', 'players', 'roomId', 'toss', 'turnNumber', 'turnOwner']);
+  assert.deepEqual(Object.keys(view).sort(), ['manaCardUsed', 'phase', 'playerIds', 'players', 'roomId', 'toss', 'turnNumber', 'turnOwner']);
+  assert.equal(view.manaCardUsed, false);
   assert.equal(view.phase, 'toss');
   assert.deepEqual(view.toss, { myPick: null, remainingMs: 0 });
 
@@ -327,6 +328,8 @@ test('second MANA card in the same turn is rejected without mutating state and a
   assert.equal(playCard(duel, 1, 0).ok, true);
   assert.equal(p1.mana, 3);
   assert.equal(p1.manaCardPlayedThisTurn, true);
+  assert.equal(getPlayerView(duel, 1).manaCardUsed, true);
+  assert.equal(getPlayerView(duel, 2).manaCardUsed, false);
 
   const beforeReject = JSON.stringify(duel);
   assert.deepEqual(playCard(duel, 1, 0), { ok: false });
@@ -336,6 +339,7 @@ test('second MANA card in the same turn is rejected without mutating state and a
   assert.deepEqual(endTurn(duel, 2), { ok: true, winnerId: null });
 
   assert.equal(p1.manaCardPlayedThisTurn, false);
+  assert.equal(getPlayerView(duel, 1).manaCardUsed, false);
   const nextIdx = p1.hand.findIndex(c => c.effectType === 'MANA');
   assert.notEqual(nextIdx, -1);
   assert.equal(playCard(duel, 1, nextIdx).ok, true);

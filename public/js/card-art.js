@@ -353,9 +353,138 @@
     8: renderCycloneStriker
   };
 
+  const ELEMENT_PALETTES = {
+    FIRE: [
+      ['#1a0808', '#4c140e', '#ff5722', '#ffd54f'],
+      ['#1d0710', '#5e1620', '#ff3d00', '#ffab40'],
+      ['#180904', '#4a210a', '#fb923c', '#fef08a']
+    ],
+    WATER: [
+      ['#061423', '#0d3d5c', '#00d2ff', '#bae6fd'],
+      ['#081826', '#0e4750', '#2dd4bf', '#ccfbf1'],
+      ['#081129', '#1e3a8a', '#38bdf8', '#e0f2fe']
+    ],
+    EARTH: [
+      ['#0e1b13', '#234229', '#4ade80', '#dcfce7'],
+      ['#17150f', '#3d3324', '#a3e635', '#fef3c7'],
+      ['#111a17', '#26423a', '#34d399', '#d1fae5']
+    ],
+    AIR: [
+      ['#120b24', '#331c5c', '#c084fc', '#f5f3ff'],
+      ['#0e1026', '#2e225e', '#818cf8', '#e0e7ff'],
+      ['#1b0b26', '#4d1a5e', '#e879f9', '#fae8ff']
+    ]
+  };
+
+  function effectMotif(effectType, accent, hi, seed) {
+    const rot = (seed % 5) * 6 - 12;
+    const sc = (0.9 + ((seed >> 3) % 4) * 0.08).toFixed(2);
+    let inner = '';
+    if (effectType === 'DAMAGE') {
+      inner = `<polygon points="60,12 72,38 98,38 77,54 85,82 60,65 35,82 43,54 22,38 48,38" fill="${accent}" stroke="${hi}" stroke-width="2"/>
+               <circle cx="60" cy="49" r="10" fill="${hi}"/>`;
+    } else if (effectType === 'PIERCE') {
+      inner = `<circle cx="60" cy="50" r="22" fill="none" stroke="${accent}" stroke-width="4" stroke-dasharray="14 8" opacity="0.7"/>
+               <path d="M14 78 L98 16 L84 44 L106 24 L42 84 Z" fill="${hi}" stroke="${accent}" stroke-width="2"/>`;
+    } else if (effectType === 'DRAIN') {
+      inner = `<circle cx="60" cy="50" r="14" fill="${accent}" stroke="${hi}" stroke-width="2.5"/>
+               <path d="M18 50 Q38 14 60 36 T102 50" fill="none" stroke="${hi}" stroke-width="3.5" stroke-linecap="round"/>
+               <path d="M18 50 Q38 86 60 64 T102 50" fill="none" stroke="${accent}" stroke-width="3.5" stroke-linecap="round"/>`;
+    } else if (effectType === 'BURN') {
+      inner = `<path d="M40 82 Q24 54 44 30 Q48 48 56 42 Q50 22 68 12 Q64 34 76 32 Q94 52 78 82 Z" fill="${accent}" stroke="${hi}" stroke-width="2"/>
+               <path d="M50 82 Q44 64 60 44 Q76 64 70 82 Z" fill="${hi}"/>`;
+    } else if (effectType === 'HEAL') {
+      inner = `<circle cx="60" cy="50" r="26" fill="${accent}" opacity="0.24"/>
+               <path d="M51 22 H69 V41 H88 V59 H69 V78 H51 V59 H32 V41 H51 Z" fill="${accent}" stroke="${hi}" stroke-width="2"/>`;
+    } else if (effectType === 'SHIELD') {
+      inner = `<path d="M60 12 L94 26 V54 Q90 78 60 90 Q30 78 26 54 V26 Z" fill="${accent}" opacity="0.72" stroke="${hi}" stroke-width="3"/>
+               <path d="M60 22 L82 32 V52 Q79 68 60 78 Z" fill="${hi}" opacity="0.35"/>`;
+    } else if (effectType === 'DRAW') {
+      inner = `<rect x="26" y="28" width="28" height="40" rx="4" transform="rotate(-16 40 48)" fill="${accent}" stroke="${hi}" stroke-width="2"/>
+               <rect x="46" y="22" width="28" height="40" rx="4" fill="${hi}" opacity="0.92" stroke="${accent}" stroke-width="2"/>
+               <rect x="64" y="28" width="28" height="40" rx="4" transform="rotate(16 78 48)" fill="${accent}" stroke="${hi}" stroke-width="2"/>`;
+    } else if (effectType === 'MANA') {
+      inner = `<polygon points="60,12 80,50 60,88 40,50" fill="${accent}" stroke="${hi}" stroke-width="2.5"/>
+               <polygon points="30,36 40,54 30,72 20,54" fill="${hi}" opacity="0.8"/>
+               <polygon points="90,34 100,52 90,70 80,52" fill="${hi}" opacity="0.8"/>`;
+    } else {
+      inner = `<polygon points="60,18 82,50 60,82 38,50" fill="${accent}" stroke="${hi}" stroke-width="2"/>`;
+    }
+    return `<g transform="translate(60 50) rotate(${rot}) scale(${sc}) translate(-60 -50)">${inner}</g>`;
+  }
+
+  function renderGeneratedArt(card) {
+    const id = Number(card.id) || 0;
+    const seed = (Math.imul(id, 2654435761) >>> 0);
+    const palettes = ELEMENT_PALETTES[card.element] || ELEMENT_PALETTES.AIR;
+    const [bg1, bg2, accent, hi] = palettes[id % palettes.length];
+    const gradId = nextId('gen_bg');
+    const glowId = nextId('gen_glow');
+    const angle = (id * 37) % 360;
+    const gx = 24 + ((seed % 7) * 12);
+    const gy = 20 + (((seed >> 4) % 5) * 14);
+    const shapeMode = id % 6;
+
+    let backdrop = '';
+    if (shapeMode === 0) {
+      backdrop = `<circle cx="${gx}" cy="${gy}" r="${26 + (id % 5) * 4}" fill="url(#${glowId})"/>
+                  <path d="M0 82 Q30 ${62 + (id % 12)} 60 76 T120 72 V100 H0 Z" fill="${bg1}" opacity="0.85"/>`;
+    } else if (shapeMode === 1) {
+      backdrop = `<circle cx="60" cy="50" r="${28 + (id % 4) * 5}" fill="none" stroke="${hi}" stroke-width="1.4" opacity="0.32" stroke-dasharray="${4 + (id % 6)} 6"/>
+                  <path d="M0 86 L${25 + (id % 18)} 60 L${58 + (id % 10)} 78 L92 54 L120 82 V100 H0 Z" fill="${bg1}" opacity="0.82"/>`;
+    } else if (shapeMode === 2) {
+      backdrop = `<polygon points="60,50 0,${10 + (id % 30)} 0,${40 + (id % 25)}" fill="${accent}" opacity="0.16"/>
+                  <polygon points="60,50 120,${15 + (id % 30)} 120,${50 + (id % 20)}" fill="${hi}" opacity="0.14"/>`;
+    } else if (shapeMode === 3) {
+      backdrop = `<ellipse cx="60" cy="${68 - (id % 18)}" rx="${42 + (id % 12)}" ry="${14 + (id % 8)}" fill="none" stroke="${accent}" stroke-width="1.8" opacity="0.38"/>
+                  <ellipse cx="60" cy="${50 + (id % 12)}" rx="${24 + (id % 10)}" ry="${8 + (id % 5)}" fill="none" stroke="${hi}" stroke-width="1.2" opacity="0.32"/>`;
+    } else if (shapeMode === 4) {
+      backdrop = `<g stroke="${hi}" stroke-width="1.2" opacity="0.22">
+                    <line x1="${(id * 11) % 60}" y1="0" x2="${60 + ((id * 7) % 50)}" y2="100"/>
+                    <line x1="${60 + ((id * 13) % 60)}" y1="0" x2="${(id * 5) % 50}" y2="100"/>
+                  </g>`;
+    } else {
+      backdrop = `<rect x="${12 + (id % 14)}" y="${12 + (id % 10)}" width="${96 - (id % 20)}" height="${76 - (id % 16)}" rx="12" fill="none" stroke="${accent}" stroke-width="1.5" opacity="0.28" transform="rotate(${(id % 9) - 4} 60 50)"/>`;
+    }
+
+    let sparks = '';
+    for (let i = 0; i < 4; i++) {
+      const s = (Math.imul(id + i + 1, 1597334677) >>> 0);
+      const cx = 10 + (s % 100);
+      const cy = 10 + ((s >> 8) % 80);
+      const r = (1.1 + ((s >> 16) % 15) / 10).toFixed(1);
+      sparks += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${i % 2 === 0 ? hi : accent}" opacity="0.78"/>`;
+    }
+
+    const x1 = angle < 180 ? 0 : 1;
+    const y1 = angle % 180 < 90 ? 0 : 1;
+    return `
+      <svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="${x1}" y1="${y1}" x2="${1 - x1}" y2="${1 - y1}">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="65%" stop-color="${bg2}"/>
+            <stop offset="100%" stop-color="${accent}" stop-opacity="0.65"/>
+          </linearGradient>
+          <radialGradient id="${glowId}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="${hi}" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="120" height="100" fill="url(#${gradId})"/>
+        ${backdrop}
+        ${sparks}
+        ${effectMotif(card.effectType, accent, hi, seed)}
+      </svg>
+    `;
+  }
+
   function getCardArtSvg(card) {
     if (card && Object.prototype.hasOwnProperty.call(ART_BY_ID, card.id)) {
       return ART_BY_ID[card.id]();
+    }
+    if (card && Number.isInteger(card.id) && card.id >= 9 && card.id <= 80) {
+      return renderGeneratedArt(card);
     }
     return renderFallbackEmblem(card && card.element);
   }

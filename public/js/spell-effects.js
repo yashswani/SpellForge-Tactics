@@ -662,11 +662,13 @@
     }
   }
 
-  // Fallback for unknown card IDs by effectType & element (~700ms)
+  // Data-driven effect animation for ids 9-80 and unknown cards, scaled by value
   async function playFallback(ctx) {
     const { card, ownerMage, targetMage, vfxLayer, onImpact, reduced } = ctx;
     const color = ELEMENT_COLORS[card && card.element] || '#a855f7';
     const effectType = card && card.effectType;
+    const rawVal = Math.max(1, Number(card && card.value) || 10);
+    const scale = Math.min(1.45, Math.max(0.78, rawVal / 28));
 
     if (reduced) {
       if (onImpact) onImpact();
@@ -676,32 +678,213 @@
 
     const nodes = [];
     try {
+      const start = getCenter(ownerMage);
+      const end = getCenter(targetMage);
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+
       if (effectType === 'DAMAGE') {
-        const start = getCenter(ownerMage);
-        const end = getCenter(targetMage);
         const bolt = trackCleanup(nodes, createEl('div', 'sf-projectile', {
           left: `${start.x}px`,
           top: `${start.y}px`,
+          width: `${Math.round(24 * scale)}px`,
+          height: `${Math.round(24 * scale)}px`,
           background: `radial-gradient(circle, #ffffff 0%, ${color} 52%, transparent 80%)`,
-          boxShadow: `0 0 20px 7px ${color}`
+          boxShadow: `0 0 ${Math.round(20 * scale)}px 7px ${color}`
         }));
         vfxLayer.appendChild(bolt);
         await animateSafe(bolt, [
           { opacity: 1, transform: 'translate(-50%, -50%) scale(0.75)' },
-          { opacity: 1, transform: `translate(calc(-50% + ${end.x - start.x}px), calc(-50% + ${end.y - start.y}px)) scale(1.45)` }
-        ], { duration: 340, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' });
+          { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${(1.25 * scale).toFixed(2)})` }
+        ], { duration: 360, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' });
         bolt.remove();
         if (onImpact) onImpact();
-        await delay(300);
+        const burst = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+          left: `${end.x}px`,
+          top: `${end.y}px`,
+          width: `${Math.round(86 * scale)}px`,
+          height: `${Math.round(86 * scale)}px`,
+          borderRadius: '9999px',
+          border: `3px solid ${color}`,
+          boxShadow: `0 0 22px ${color}`,
+          transform: 'translate(-50%, -50%)'
+        }));
+        vfxLayer.appendChild(burst);
+        await animateSafe(burst, [
+          { opacity: 1, transform: 'translate(-50%, -50%) scale(0.3)' },
+          { opacity: 0, transform: 'translate(-50%, -50%) scale(1.35)' }
+        ], { duration: 320, easing: 'ease-out', fill: 'forwards' });
         return;
       }
 
-      const anchor = getCenter(ownerMage);
+      if (effectType === 'PIERCE') {
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const lance = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+          left: `${start.x}px`,
+          top: `${start.y}px`,
+          width: `${Math.round(96 * scale)}px`,
+          height: '12px',
+          borderRadius: '9999px',
+          background: `linear-gradient(90deg, transparent, ${color} 45%, #ffffff 100%)`,
+          boxShadow: `0 0 18px ${color}`,
+          transform: `translate(-50%, -50%) rotate(${angleDeg}deg)`
+        }));
+        vfxLayer.appendChild(lance);
+        await animateSafe(lance, [
+          { opacity: 0.4, transform: `translate(-50%, -50%) rotate(${angleDeg}deg) scaleX(0.6)` },
+          { opacity: 1, transform: `translate(calc(-50% + ${dx * 1.05}px), calc(-50% + ${dy * 1.05}px)) rotate(${angleDeg}deg) scaleX(1.3)` }
+        ], { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
+        if (onImpact) onImpact();
+        await animateSafe(lance, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
+        return;
+      }
+
+      if (effectType === 'DRAIN') {
+        const strike = trackCleanup(nodes, createEl('div', 'sf-projectile', {
+          left: `${start.x}px`,
+          top: `${start.y}px`,
+          background: `radial-gradient(circle, #ffffff 0%, ${color} 55%, transparent 80%)`,
+          boxShadow: `0 0 18px 6px ${color}`,
+          transform: 'translate(-50%, -50%)'
+        }));
+        vfxLayer.appendChild(strike);
+        await animateSafe(strike, [
+          { opacity: 1, transform: 'translate(-50%, -50%) scale(0.7)' },
+          { opacity: 1, transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.25)` }
+        ], { duration: 280, easing: 'ease-in', fill: 'forwards' });
+        strike.remove();
+        if (onImpact) onImpact();
+
+        const orbAnims = [];
+        const orbCount = Math.min(6, Math.max(3, Math.round(rawVal / 6)));
+        for (let i = 0; i < orbCount; i++) {
+          const orb = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+            left: `${end.x}px`,
+            top: `${end.y}px`,
+            width: '14px',
+            height: '14px',
+            borderRadius: '9999px',
+            background: '#4ade80',
+            boxShadow: '0 0 14px #4ade80',
+            transform: 'translate(-50%, -50%)'
+          }));
+          vfxLayer.appendChild(orb);
+          orbAnims.push(animateSafe(orb, [
+            { opacity: 0.9, transform: `translate(-50%, -50%) scale(0.9)` },
+            { opacity: 1, transform: `translate(calc(-50% + ${-dx * 0.5}px), calc(-50% + ${-dy * 0.5 - 26 + i * 8}px)) scale(1.15)`, offset: 0.5 },
+            { opacity: 0, transform: `translate(calc(-50% + ${-dx}px), calc(-50% + ${-dy}px)) scale(0.4)` }
+          ], { duration: 420, delay: i * 55, easing: 'ease-out', fill: 'forwards' }));
+        }
+        await Promise.all(orbAnims);
+        return;
+      }
+
+      if (effectType === 'BURN') {
+        const ring = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+          left: `${end.x}px`,
+          top: `${end.y + 18}px`,
+          width: `${Math.round(108 * scale)}px`,
+          height: '38px',
+          borderRadius: '9999px',
+          border: `3px solid ${color}`,
+          background: 'radial-gradient(circle, rgba(255, 193, 7, 0.45), rgba(255, 87, 34, 0.2), transparent 80%)',
+          boxShadow: `0 0 22px ${color}`,
+          transform: 'translate(-50%, -50%)'
+        }));
+        vfxLayer.appendChild(ring);
+        if (onImpact) onImpact();
+        const flameAnims = [
+          animateSafe(ring, [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.4)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1)', offset: 0.35 },
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(1.3)' }
+          ], { duration: 680, easing: 'ease-out', fill: 'forwards' })
+        ];
+        for (let i = 0; i < 6; i++) {
+          const ember = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+            left: `${end.x + (i - 2.5) * 16}px`,
+            top: `${end.y + 12}px`,
+            width: '10px',
+            height: '16px',
+            borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%',
+            background: i % 2 === 0 ? '#fde047' : color,
+            boxShadow: `0 0 12px ${color}`,
+            transform: 'translate(-50%, -50%)'
+          }));
+          vfxLayer.appendChild(ember);
+          flameAnims.push(animateSafe(ember, [
+            { opacity: 0, transform: 'translate(-50%, 0) scale(0.6)' },
+            { opacity: 1, transform: 'translate(-50%, -28px) scale(1.1)', offset: 0.4 },
+            { opacity: 0, transform: 'translate(-50%, -64px) scale(0.3)' }
+          ], { duration: 540, delay: i * 45, easing: 'ease-out', fill: 'forwards' }));
+        }
+        await Promise.all(flameAnims);
+        return;
+      }
+
+      if (effectType === 'DRAW') {
+        if (onImpact) onImpact();
+        const drawCount = Math.min(4, Math.max(1, Math.round(rawVal)));
+        const anims = [];
+        for (let i = 0; i < drawCount; i++) {
+          const offset = (i - (drawCount - 1) / 2) * 26;
+          const cardFx = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+            left: `${start.x}px`,
+            top: `${start.y}px`,
+            width: '26px',
+            height: '36px',
+            borderRadius: '4px',
+            background: `linear-gradient(160deg, #f8fafc, ${color})`,
+            border: '2px solid #ffffff',
+            boxShadow: `0 0 14px ${color}`,
+            transform: 'translate(-50%, -50%)'
+          }));
+          vfxLayer.appendChild(cardFx);
+          anims.push(animateSafe(cardFx, [
+            { opacity: 0, transform: 'translate(-50%, -10px) scale(0.5) rotate(0deg)' },
+            { opacity: 1, transform: `translate(calc(-50% + ${offset}px), -54px) scale(1.08) rotate(${(i - 1) * 10}deg)`, offset: 0.45 },
+            { opacity: 0, transform: `translate(calc(-50% + ${offset}px), -74px) scale(0.8) rotate(${(i - 1) * 14}deg)` }
+          ], { duration: 640, delay: i * 70, easing: 'ease-out', fill: 'forwards' }));
+        }
+        await Promise.all(anims);
+        return;
+      }
+
+      if (effectType === 'MANA') {
+        if (onImpact) onImpact();
+        const gemCount = Math.min(6, Math.max(2, Math.round(rawVal)));
+        const anims = [];
+        for (let i = 0; i < gemCount; i++) {
+          const angle = (Math.PI * 2 * i) / gemCount;
+          const dist = 62;
+          const gem = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+            left: `${start.x + Math.cos(angle) * dist}px`,
+            top: `${start.y + Math.sin(angle) * dist}px`,
+            width: '14px',
+            height: '14px',
+            borderRadius: '3px',
+            background: 'linear-gradient(145deg, #e0f2fe, #3b82f6)',
+            border: '1.5px solid #ffffff',
+            boxShadow: '0 0 14px #38bdf8',
+            transform: 'translate(-50%, -50%) rotate(45deg)'
+          }));
+          vfxLayer.appendChild(gem);
+          anims.push(animateSafe(gem, [
+            { opacity: 0, transform: 'translate(-50%, -50%) rotate(45deg) scale(0.6)' },
+            { opacity: 1, offset: 0.35 },
+            { opacity: 0, transform: `translate(calc(-50% + ${-Math.cos(angle) * dist}px), calc(-50% + ${-Math.sin(angle) * dist}px)) rotate(225deg) scale(1.15)` }
+          ], { duration: 620, delay: i * 40, easing: 'ease-in-out', fill: 'forwards' }));
+        }
+        await Promise.all(anims);
+        return;
+      }
+
+      // HEAL / SHIELD fallback scaled by value
       const ring = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
-        left: `${anchor.x}px`,
-        top: `${anchor.y}px`,
-        width: '110px',
-        height: '110px',
+        left: `${start.x}px`,
+        top: `${start.y}px`,
+        width: `${Math.round(104 * scale)}px`,
+        height: `${Math.round(104 * scale)}px`,
         borderRadius: effectType === 'SHIELD' ? '50%' : '18px',
         border: `3px solid ${color}`,
         boxShadow: `0 0 24px ${color}`,
@@ -714,6 +897,36 @@
         { opacity: 0.95, transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.4 },
         { opacity: 0, transform: 'translate(-50%, -50%) scale(1.3)' }
       ], { duration: 640, easing: 'ease-out', fill: 'forwards' });
+    } finally {
+      cleanupNodes(nodes);
+    }
+  }
+
+  async function playBurnTick({ targetMage, vfxLayer, reduced }) {
+    if (reduced || !targetMage || !vfxLayer) {
+      await delay(reduced ? 220 : 420);
+      return;
+    }
+    const nodes = [];
+    try {
+      const target = getCenter(targetMage);
+      const flame = trackCleanup(nodes, createEl('div', 'sf-spell-node', {
+        left: `${target.x}px`,
+        top: `${target.y}px`,
+        width: '56px',
+        height: '66px',
+        transform: 'translate(-50%, -50%)'
+      }));
+      flame.appendChild(createSvg('0 0 60 70', 56, 66,
+        '<path d="M30 4 Q52 28 46 48 A16 16 0 0 1 14 48 Q8 28 30 4 Z" fill="#ff5722"/>' +
+        '<path d="M30 24 Q42 38 38 50 A8 8 0 0 1 22 50 Q18 38 30 24 Z" fill="#fde047"/>'
+      ));
+      vfxLayer.appendChild(flame);
+      await animateSafe(flame, [
+        { opacity: 0, transform: 'translate(-50%, -25%) scale(0.6)' },
+        { opacity: 1, transform: 'translate(-50%, -52%) scale(1.12)', offset: 0.4 },
+        { opacity: 0, transform: 'translate(-50%, -82%) scale(0.85)' }
+      ], { duration: 540, easing: 'ease-out', fill: 'forwards' });
     } finally {
       cleanupNodes(nodes);
     }
@@ -740,6 +953,7 @@
 
   window.SpellForgeSpellEffects = {
     playSpellEffect,
+    playBurnTick,
     SPELL_BY_ID
   };
 })();

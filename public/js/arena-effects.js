@@ -25,7 +25,47 @@
     if (effectType === 'SHIELD') {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3.5v6c0 5-3.4 9.2-8 10.5-4.6-1.3-8-5.5-8-10.5v-6L12 2z" fill="#38bdf8"/></svg>';
     }
+    if (effectType === 'PIERCE') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21L14 10l-3-3 10-4-4 10-3-3L3 21z" fill="#f97316"/></svg>';
+    }
+    if (effectType === 'DRAIN') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C8 8 5.5 11.4 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 11.4 16 8 12 2.5z" fill="#e11d48"/><path d="M12 9.5a3.5 3.5 0 0 1 3.5 3.5" stroke="#86efac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+    }
+    if (effectType === 'BURN') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3.5 4.2 6.5 7.4 6.5 11.5a6.5 6.5 0 0 1-13 0c0-2.6 1.2-5 3.1-7.2.2 1.6.9 2.7 1.9 3.2.2-2.6.8-5.2 1.5-7.5z" fill="#ff5722"/><path d="M12 12c1.4 1.6 2.5 2.8 2.5 4.4a2.5 2.5 0 0 1-5 0c0-1.6 1.1-2.8 2.5-4.4z" fill="#fde047"/></svg>';
+    }
+    if (effectType === 'DRAW') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="10" height="14" rx="2" fill="#94a3b8" transform="rotate(-8 9 13)"/><rect x="9" y="4" width="11" height="15" rx="2" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/></svg>';
+    }
+    if (effectType === 'MANA') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 20,12 12,22 4,12" fill="#38bdf8" stroke="#dbeafe" stroke-width="1.5"/></svg>';
+    }
     return '';
+  }
+
+  function getCardRulesText(card) {
+    if (!card) return '';
+    const v = card.value;
+    switch (String(card.effectType || '').toUpperCase()) {
+      case 'DAMAGE':
+        return `Deal ${v} damage (blocked by shield)`;
+      case 'HEAL':
+        return `Restore ${v} HP`;
+      case 'SHIELD':
+        return `Gain ${v} shield`;
+      case 'PIERCE':
+        return `Deal ${v} damage ignoring shield`;
+      case 'DRAIN':
+        return `Deal ${v} damage; heal HP removed`;
+      case 'BURN':
+        return `Burn target for ${v}/turn (3 turns)`;
+      case 'DRAW':
+        return `Draw ${v} ${v === 1 ? 'card' : 'cards'} (max 5 in hand)`;
+      case 'MANA':
+        return `Gain ${v} mana this turn (max 1/turn)`;
+      default:
+        return '';
+    }
   }
 
   function buildCardElement(card, extraClasses) {
@@ -178,6 +218,13 @@
       if (!refs.previewOverlay) return;
       refs.previewOverlay.innerHTML = '';
       refs.previewOverlay.appendChild(buildCardElement(card, 'sf-card--showcase'));
+      const rulesText = getCardRulesText(card);
+      if (rulesText) {
+        const rules = document.createElement('div');
+        rules.className = 'sf-preview-rules';
+        rules.textContent = rulesText;
+        refs.previewOverlay.appendChild(rules);
+      }
       if (hintText) {
         const hint = document.createElement('div');
         hint.className = 'sf-preview-hint';
@@ -287,6 +334,24 @@
           triggerMageReaction(targetMage, 'is-hit', 420);
           triggerShake(targetPanel);
           spawnFloatingNumber(targetMage || targetPanel, `-${card.value}`, color);
+        } else if (effectType === 'PIERCE') {
+          triggerMageReaction(targetMage, 'is-hit', 420);
+          triggerShake(targetPanel);
+          spawnFloatingNumber(targetMage || targetPanel, `-${card.value} Pierce`, '#f97316');
+        } else if (effectType === 'DRAIN') {
+          triggerMageReaction(targetMage, 'is-hit', 420);
+          triggerShake(targetPanel);
+          spawnFloatingNumber(targetMage || targetPanel, `-${card.value}`, color);
+          triggerMageReaction(ownerMage, 'is-healing', 680);
+          spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 660);
+        } else if (effectType === 'BURN') {
+          triggerMageReaction(targetMage, 'is-hit', 360);
+          spawnFloatingNumber(targetMage || targetPanel, `Burn ${card.value}/t`, '#ff5722');
+        } else if (effectType === 'DRAW') {
+          const cardWord = card.value === 1 ? 'Card' : 'Cards';
+          spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value} ${cardWord}`, '#e2e8f0');
+        } else if (effectType === 'MANA') {
+          spawnFloatingNumber(ownerMage || ownerPanel, `+${card.value} Mana`, '#38bdf8');
         } else if (effectType === 'HEAL') {
           triggerMageReaction(ownerMage, 'is-healing', 680);
           spawnPanelOverlay(ownerPanel, 'sf-heal-glow', 660);
@@ -331,6 +396,25 @@
       await fadeOutShowcase(reduced);
     }
 
+    async function runBurnTick(task) {
+      const reduced = prefersReducedMotion();
+      const targetEl = task.targetMage || task.targetPanel;
+      triggerMageReaction(task.targetMage, 'is-hit', 420);
+      triggerShake(task.targetPanel);
+      if (targetEl) {
+        spawnFloatingNumber(targetEl, `-${task.damage} Burn`, '#ff5722');
+      }
+      if (window.SpellForgeSpellEffects && typeof window.SpellForgeSpellEffects.playBurnTick === 'function') {
+        await window.SpellForgeSpellEffects.playBurnTick({
+          targetMage: targetEl,
+          vfxLayer: refs.vfxLayer,
+          reduced
+        });
+      } else {
+        await delay(reduced ? 220 : 480);
+      }
+    }
+
     async function processQueue() {
       if (processing) return;
       processing = true;
@@ -340,8 +424,10 @@
           const item = queue.shift();
           if (item.type === 'card') {
             await runCardPlay(item);
+          } else if (item.type === 'burn') {
+            await runBurnTick(item);
           } else if (item.type === 'callback') {
-            item.fn();
+            await item.fn();
           }
         }
       } finally {
@@ -363,11 +449,17 @@
       processQueue();
     }
 
+    function enqueueBurnTick(task) {
+      queue.push({
+        type: 'burn',
+        targetMage: task.targetMage,
+        targetPanel: task.targetPanel,
+        damage: task.damage
+      });
+      processQueue();
+    }
+
     function enqueueAfterAnimations(fn) {
-      if (!processing && queue.length === 0) {
-        fn();
-        return;
-      }
       queue.push({ type: 'callback', fn });
       processQueue();
     }
@@ -377,6 +469,8 @@
     return {
       buildCardElement,
       enqueueCardPlay,
+      enqueueBurnTick,
+      playBurnTick: runBurnTick,
       enqueueAfterAnimations,
       showPreview,
       clearPreview

@@ -42,6 +42,7 @@
           <div class="sf-player-meta">
             <span id="opponentName" class="sf-player-name">Opponent</span>
             <span id="opponentShieldText" class="sf-shield-badge"></span>
+            <span id="opponentBurnText" class="sf-burn-badge"></span>
           </div>
         </div>
         <div class="sf-hp-track">
@@ -224,6 +225,7 @@
           <div class="sf-player-meta">
             <span id="playerName" class="sf-player-name"><%= username %></span>
             <span id="playerShieldText" class="sf-shield-badge"></span>
+            <span id="playerBurnText" class="sf-burn-badge"></span>
           </div>
           <div class="sf-hp-track">
             <div id="playerHpBar" class="sf-hp-fill" style="width: 100%;"></div>
@@ -405,12 +407,14 @@
         document.getElementById('playerHpText').textContent = `${myState.hp} / ${myState.maxHp}`;
         document.getElementById('playerHpBar').style.width = `${Math.max(0, (myState.hp / myState.maxHp) * 100)}%`;
         document.getElementById('playerShieldText').textContent = myState.shield > 0 ? `Shield ${myState.shield}` : '';
+        document.getElementById('playerBurnText').textContent = myState.burn ? `Burn ${myState.burn.damage} (${myState.burn.turnsRemaining}t)` : '';
         document.getElementById('playerManaText').textContent = `${myState.mana} / ${myState.maxMana}`;
         renderManaCrystals(myState.mana, myState.maxMana);
 
         // Render 5 Fixed Hand Slots (never resizes dock or battlefield)
         const handContainer = document.getElementById('playerHand');
         handContainer.innerHTML = '';
+        const manaCardUsed = Boolean(duelState.manaCardUsed);
         for (let index = 0; index < 5; index++) {
           const slot = document.createElement('div');
           const card = myState.hand[index];
@@ -423,9 +427,11 @@
 
           slot.className = 'sf-hand-slot';
           const affordable = myState.mana >= card.manaCost;
-          if (affordable) hasAffordableCard = true;
+          const blockedMana = card.effectType === 'MANA' && manaCardUsed;
+          const playableCard = affordable && !blockedMana;
+          if (playableCard) hasAffordableCard = true;
 
-          const canPlay = isMyTurn && affordable && !duelEnded;
+          const canPlay = isMyTurn && playableCard && !duelEnded;
           const cardClasses = [
             canPlay ? 'is-playable' : 'is-unplayable',
             awaitingServerState ? 'is-locked' : ''
@@ -445,7 +451,8 @@
 
           cardEl.addEventListener('pointerenter', (e) => {
             if (e.pointerType === 'mouse' && selectedCardIndex === null) {
-              effects.showPreview(card, canPlay ? 'Click to cast' : '');
+              const hoverHint = canPlay ? 'Click to cast' : (isMyTurn && blockedMana ? '1 Mana card per turn' : '');
+              effects.showPreview(card, hoverHint);
             }
           });
 
@@ -478,7 +485,9 @@
             cardEl.classList.add('is-selected');
             const hint = canPlay
               ? 'Tap again to cast'
-              : (isMyTurn ? 'Not enough mana' : 'Not your turn');
+              : (isMyTurn
+                  ? (blockedMana ? '1 Mana card per turn' : 'Not enough mana')
+                  : 'Not your turn');
             effects.showPreview(card, hint);
           });
 
@@ -502,6 +511,7 @@
         document.getElementById('opponentHpText').textContent = `${opponentState.hp} / ${opponentState.maxHp}`;
         document.getElementById('opponentHpBar').style.width = `${Math.max(0, (opponentState.hp / opponentState.maxHp) * 100)}%`;
         document.getElementById('opponentShieldText').textContent = opponentState.shield > 0 ? `Shield ${opponentState.shield}` : '';
+        document.getElementById('opponentBurnText').textContent = opponentState.burn ? `Burn ${opponentState.burn.damage} (${opponentState.burn.turnsRemaining}t)` : '';
 
         const opponentHand = document.getElementById('opponentHand');
         opponentHand.innerHTML = '';
@@ -579,8 +589,37 @@
       }
     });
 
+    function detectBurnTicks(prevState, nextState) {
+      if (!prevState || !nextState) return [];
+      if (prevState.phase !== 'play' || nextState.phase !== 'play') return [];
+      if (nextState.turnNumber <= prevState.turnNumber) return [];
+
+      const ticks = [];
+      for (const id of nextState.playerIds) {
+        const prevP = prevState.players && prevState.players[id];
+        const nextP = nextState.players && nextState.players[id];
+        if (!prevP || !nextP) continue;
+        const hadBurn = Boolean(prevP.burn && prevP.burn.turnsRemaining > 0);
+        const decremented = hadBurn && (!nextP.burn || nextP.burn.turnsRemaining < prevP.burn.turnsRemaining);
+        const startedAndTicked = !hadBurn && Boolean(nextP.burn && nextP.burn.turnsRemaining === 2);
+        if (!decremented && !startedAndTicked) continue;
+
+        const isMine = id === currentUserId;
+        ticks.push({
+          targetMage: document.getElementById(isMine ? 'playerMage' : 'opponentMage'),
+          targetPanel: document.getElementById(isMine ? 'playerPanel' : 'opponentPanel'),
+          damage: hadBurn ? prevP.burn.damage : nextP.burn.damage
+        });
+      }
+      return ticks;
+    }
+
     socket.on('STATE_UPDATED', (duelState) => {
-      effects.enqueueAfterAnimations(() => {
+      effects.enqueueAfterAnimations(async () => {
+        const ticks = detectBurnTicks(currentDuelState, duelState);
+        for (const tick of ticks) {
+          await effects.playBurnTick(tick);
+        }
         awaitingServerState = false;
         renderState(duelState);
         if (duelState && duelState.phase === 'toss') {
