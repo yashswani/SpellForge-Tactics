@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="/css/menu.css">
 </head>
 <body class="sf-menu-body">
-  <main class="sf-menu-shell sf-profile-shell">
+  <main class="sf-menu-shell sf-profile-shell-wrap">
+    <div class="sf-sb-wrap sf-profile-sb-wrap">
+      <div class="sf-profile-shell" data-sf-scrollbar="static">
     <% if (notFound) { %>
       <section class="sf-menu-panel sf-profile-notfound">
         <h1 class="sf-lb-title">Player Not Found</h1>
@@ -30,7 +32,7 @@
       <section class="sf-menu-panel sf-profile-stats" aria-label="Player stats">
         <div class="sf-stat-grid">
           <div class="sf-stat-card">
-            <span class="sf-stat-label">Trophies</span>
+            <span class="sf-stat-label">Sigils</span>
             <span class="sf-stat-val is-trophy"><%= profile.trophies %></span>
           </div>
           <div class="sf-stat-card">
@@ -85,6 +87,8 @@
         <% } %>
       </section>
     <% } %>
+      </div>
+    </div>
 
     <nav class="sf-bottom-nav" aria-label="Main navigation">
       <a href="/lobby" class="sf-nav-item">
@@ -102,10 +106,9 @@
         <span>Deck</span>
       </a>
       <a href="/leaderboard" class="sf-nav-item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
-          <path d="M12 15v5"/>
-          <path d="M8 20h8"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.2)"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
         </svg>
         <span>Leaderboard</span>
       </a>
@@ -120,6 +123,7 @@
     </nav>
   </main>
 
+  <script src="/js/scrollbar.js"></script>
   <% if (!notFound) { %>
     <script id="profileDeckData" type="application/json"><%- JSON.stringify(deck).replace(/</g, '\\u003c') %></script>
     <script src="/js/card-art.js"></script>

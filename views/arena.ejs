@@ -33,7 +33,9 @@
     </div>
     <div id="recentPlayed" class="sf-recent-strip" aria-label="Recently played cards"></div>
     <div class="sf-battle-log-title">Battle Log</div>
-    <div id="battleLog" class="sf-battle-log" role="log" aria-label="Battle log"></div>
+    <div class="sf-sb-wrap sf-log-wrap">
+      <div id="battleLog" class="sf-battle-log" role="log" aria-label="Battle log" data-sf-scrollbar="static"></div>
+    </div>
   </aside>
 
   <main class="sf-shell">
@@ -258,6 +260,7 @@
   <script src="/js/card-art.js"></script>
   <script src="/js/spell-effects.js"></script>
   <script src="/js/arena-effects.js"></script>
+  <script src="/js/scrollbar.js"></script>
   <script src="/js/toss.js"></script>
   <script>
     const socket = io();
@@ -822,7 +825,7 @@
         } else if (data.rewards) {
           const trophyChange = isWinner ? data.rewards.winnerChange : data.rewards.loserChange;
           const formattedTrophies = trophyChange > 0 ? `+${trophyChange}` : `${trophyChange}`;
-          notes.push(`Trophies: ${formattedTrophies}`);
+          notes.push(`Sigils: ${formattedTrophies}`);
           if (isWinner && data.rewards.winnerGold) {
             notes.push(`Gold: +${data.rewards.winnerGold}`);
           }
@@ -865,7 +868,7 @@
         const notes = [];
         if (data && data.rewards) {
           const formattedTrophies = data.rewards.winnerChange > 0 ? `+${data.rewards.winnerChange}` : `${data.rewards.winnerChange}`;
-          notes.push(`Trophies: ${formattedTrophies}`);
+          notes.push(`Sigils: ${formattedTrophies}`);
           if (data.rewards.winnerGold) {
             notes.push(`Gold: +${data.rewards.winnerGold}`);
           }

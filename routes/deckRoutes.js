@@ -246,7 +246,7 @@ router.post('/upgrade', authCheck, async (req, res) => {
       inTransaction = false;
       return res.status(400).json({
         ok: false,
-        error: `${card.name} requires ${card.unlockTrophies} best trophies.`
+        error: `${card.name} requires ${card.unlockTrophies} best sigils.`
       });
     }
 

@@ -18,6 +18,7 @@
 
   let selectedIds = Array.isArray(data.selectedIds) ? data.selectedIds.slice(0, DECK_SIZE) : [];
   let activeElement = 'ALL';
+  let inspectedCardId = selectedIds[0] || (allCards[0] ? allCards[0].id : null);
   let saving = false;
   let upgrading = false;
   let pendingUpgradeCardId = null;
@@ -33,6 +34,11 @@
   const formEl = document.getElementById('deckForm');
   const filterBtns = Array.from(document.querySelectorAll('.sf-filter-btn'));
 
+  const detailsPanel = document.getElementById('cardDetailsPanel');
+  const detailsBackdrop = document.getElementById('detailsBackdrop');
+  const detailsContent = document.getElementById('detailsContent');
+  const closeDetailsBtn = document.getElementById('closeDetailsBtn');
+
   const modalEl = document.getElementById('upgradeModal');
   const modalCardEl = document.getElementById('upgradeModalCard');
   const modalDetailsEl = document.getElementById('upgradeModalDetails');
@@ -40,6 +46,13 @@
   const confirmUpgradeBtn = document.getElementById('confirmUpgradeBtn');
 
   const effectsApi = window.SpellForgeArenaEffects;
+  const poolScrollbar = window.SpellForgeScrollbar
+    ? window.SpellForgeScrollbar.attachScrollbar(poolEl, { variant: 'element', element: activeElement })
+    : null;
+
+  function isMobileLayout() {
+    return window.matchMedia && window.matchMedia('(max-width: 899px)').matches;
+  }
 
   function isUpgradable(card) {
     return Boolean(card && UPGRADABLE_EFFECTS.has(String(card.effectType || '').toUpperCase()));
@@ -107,6 +120,23 @@
       return sum + (card ? Number(card.manaCost) || 0 : 0);
     }, 0);
     return (total / selectedIds.length).toFixed(1);
+  }
+
+  function setSheetOpen(open) {
+    if (!detailsPanel || !detailsBackdrop) return;
+    const show = Boolean(open) && isMobileLayout();
+    detailsPanel.classList.toggle('is-open', show);
+    detailsBackdrop.classList.toggle('hidden', !show);
+  }
+
+  function inspectCard(cardId, openSheetOnMobile) {
+    if (!cardById.has(cardId)) return;
+    inspectedCardId = cardId;
+    renderDetails();
+    poolEl.querySelectorAll('.sf-pool-item.is-inspected').forEach((el) => el.classList.remove('is-inspected'));
+    const activeTile = poolEl.querySelector(`.sf-pool-item[data-card-id="${cardId}"]`);
+    if (activeTile) activeTile.classList.add('is-inspected');
+    if (openSheetOnMobile) setSheetOpen(true);
   }
 
   function openUpgradeModal(cardId) {
@@ -193,7 +223,7 @@
     const card = cardById.get(cardId);
     if (!card) return;
     if (card.unlockTrophies > bestTrophies) {
-      setStatus(`${card.name} unlocks at ${card.unlockTrophies} best trophies.`, 'error');
+      setStatus(`${card.name} unlocks at ${card.unlockTrophies} best sigils.`, 'error');
       return;
     }
 
@@ -206,13 +236,123 @@
     }
 
     if (selectedIds.length >= DECK_SIZE) {
-      setStatus('Deck is full (8 / 8). Tap a selected card to remove it first.', 'error');
+      setStatus('Deck is full (8/8). Remove a card first.', 'error');
       return;
     }
 
     selectedIds.push(cardId);
     setStatus('', 'info');
     render();
+  }
+
+  function renderDetails() {
+    if (!detailsContent) return;
+    detailsContent.innerHTML = '';
+
+    const baseCard = inspectedCardId !== null ? cardById.get(inspectedCardId) : null;
+    if (!baseCard) {
+      const empty = document.createElement('p');
+      empty.className = 'sf-details-empty';
+      empty.textContent = 'Select a card to inspect its rules, deck status, and upgrades.';
+      detailsContent.appendChild(empty);
+      return;
+    }
+
+    const locked = baseCard.unlockTrophies > bestTrophies;
+    const inDeck = selectedIds.includes(baseCard.id);
+    const upgradable = isUpgradable(baseCard);
+    const prog = getProgress(baseCard.id);
+    const card = getLeveledCard(baseCard);
+
+    const previewRow = document.createElement('div');
+    previewRow.className = 'sf-details-preview';
+    previewRow.appendChild(buildCard(card, `sf-card--details ${locked ? 'is-unplayable' : 'is-playable'}`));
+
+    const info = document.createElement('div');
+    info.className = 'sf-details-info';
+
+    const title = document.createElement('h3');
+    title.className = 'sf-details-name';
+    title.textContent = card.name;
+    info.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'sf-details-meta';
+    meta.textContent = `${card.element} • ${card.effectType} • ${card.manaCost} Mana`;
+    info.appendChild(meta);
+
+    const rules = document.createElement('p');
+    rules.className = 'sf-details-rules';
+    rules.textContent = getRulesText(card);
+    info.appendChild(rules);
+
+    previewRow.appendChild(info);
+    detailsContent.appendChild(previewRow);
+
+    const actions = document.createElement('div');
+    actions.className = 'sf-details-actions';
+
+    if (locked) {
+      const lockMsg = document.createElement('div');
+      lockMsg.className = 'sf-details-lock-note';
+      lockMsg.textContent = `Unlocks at ${baseCard.unlockTrophies} best sigils.`;
+      actions.appendChild(lockMsg);
+    } else {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.id = 'detailsToggleBtn';
+      toggleBtn.className = inDeck ? 'sf-btn sf-btn-ghost sf-details-btn' : 'sf-btn sf-btn-secondary sf-details-btn';
+      toggleBtn.textContent = inDeck ? 'Remove from Deck' : 'Add to Deck';
+      toggleBtn.disabled = !inDeck && selectedIds.length >= DECK_SIZE;
+      toggleBtn.addEventListener('click', () => toggleCard(baseCard.id));
+      actions.appendChild(toggleBtn);
+
+      const upgBox = document.createElement('div');
+      upgBox.className = 'sf-details-upgrade';
+
+      if (!upgradable) {
+        const uNote = document.createElement('div');
+        uNote.className = 'sf-upg-meta';
+        uNote.textContent = 'Utility card • Cannot be upgraded';
+        upgBox.appendChild(uNote);
+      } else if (prog.level >= maxCardLevel) {
+        const uNote = document.createElement('div');
+        uNote.className = 'sf-upg-meta is-max';
+        uNote.textContent = `Level ${prog.level} • MAX LEVEL`;
+        upgBox.appendChild(uNote);
+      } else {
+        const nextCost = upgradeCosts[prog.level + 1];
+        const nextVal = getScaledValue(baseCard.value, prog.level + 1, baseCard.effectType);
+        const canAfford = Boolean(nextCost && prog.copies >= nextCost.copies && currentGold >= nextCost.gold);
+
+        const statsLine = document.createElement('div');
+        statsLine.className = 'sf-upg-meta';
+        statsLine.textContent = `Lv ${prog.level} → ${prog.level + 1} (${card.value} → ${nextVal})`;
+        upgBox.appendChild(statsLine);
+
+        const costLine = document.createElement('div');
+        costLine.className = 'sf-upg-next';
+        costLine.textContent = `${prog.copies}/${nextCost.copies} copies • ${nextCost.gold}g`;
+        upgBox.appendChild(costLine);
+
+        const upgBtn = document.createElement('button');
+        upgBtn.type = 'button';
+        upgBtn.className = 'sf-upg-btn sf-details-upg-btn';
+        upgBtn.dataset.upgradeId = String(baseCard.id);
+        upgBtn.disabled = !canAfford || upgrading;
+        upgBtn.textContent = `Upgrade to Lv ${prog.level + 1}`;
+        upgBtn.addEventListener('click', () => openUpgradeModal(baseCard.id));
+        upgBox.appendChild(upgBtn);
+      }
+      actions.appendChild(upgBox);
+    }
+
+    detailsContent.appendChild(actions);
+
+    const earn = document.createElement('p');
+    earn.className = 'sf-details-earn';
+    earn.textContent = 'Earn 50g + 4 copies per ranked win, and more from reward chests.';
+    detailsContent.appendChild(earn);
   }
 
   function renderSlots() {
@@ -227,9 +367,9 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'sf-deck-slot-btn';
-        btn.setAttribute('aria-label', `Remove ${leveled.name} level ${leveled.level} from deck`);
+        btn.setAttribute('aria-label', `Inspect ${leveled.name} level ${leveled.level}`);
         btn.appendChild(buildCard(leveled, 'sf-card--deck-slot is-playable'));
-        btn.addEventListener('click', () => toggleCard(leveled.id));
+        btn.addEventListener('click', () => inspectCard(leveled.id, true));
         slot.appendChild(btn);
       } else {
         const label = document.createElement('span');
@@ -241,7 +381,7 @@
       slotsEl.appendChild(slot);
     }
 
-    countEl.textContent = `${selectedIds.length} / ${DECK_SIZE}`;
+    countEl.textContent = `${selectedIds.length}/${DECK_SIZE}`;
     avgManaEl.textContent = computeAverageMana();
     if (goldEl) goldEl.textContent = String(currentGold);
     cardIdsInput.value = selectedIds.join(',');
@@ -258,107 +398,52 @@
     for (const baseCard of filtered) {
       const locked = baseCard.unlockTrophies > bestTrophies;
       const selected = selectedSet.has(baseCard.id);
-      const upgradable = isUpgradable(baseCard);
-      const prog = getProgress(baseCard.id);
       const card = getLeveledCard(baseCard);
 
-      const tile = document.createElement('div');
-      tile.className = 'sf-pool-item';
-      if (selected) tile.classList.add('is-selected');
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'sf-pool-card-btn';
+      if (selected) tile.classList.add('is-in-deck');
       if (locked) tile.classList.add('is-locked');
+      if (inspectedCardId === baseCard.id) tile.classList.add('is-inspected');
       tile.dataset.cardId = String(card.id);
       tile.dataset.element = card.element;
-
-      const selectBtn = document.createElement('button');
-      selectBtn.type = 'button';
-      selectBtn.className = 'sf-pool-select-btn';
-      selectBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-      selectBtn.setAttribute(
-        'aria-label',
-        locked
-          ? `${card.name}, locked, requires ${card.unlockTrophies} best trophies`
-          : `${card.name}, level ${card.level}, ${card.manaCost} mana, ${getRulesText(card)}${selected ? ', selected' : ''}`
-      );
+      tile.setAttribute('aria-label', locked
+        ? `${card.name}, locked, requires ${card.unlockTrophies} best sigils`
+        : `${card.name}, level ${card.level}${selected ? ', in deck' : ''}`);
 
       const cardClasses = [
         'sf-card--pool',
         locked ? 'is-unplayable' : 'is-playable',
         selected ? 'is-selected' : ''
       ].filter(Boolean).join(' ');
-      selectBtn.appendChild(buildCard(card, cardClasses));
-
-      const rules = document.createElement('div');
-      rules.className = 'sf-pool-rules';
-      rules.textContent = getRulesText(card);
-      selectBtn.appendChild(rules);
+      tile.appendChild(buildCard(card, cardClasses));
 
       if (locked) {
-        const lockTag = document.createElement('div');
-        lockTag.className = 'sf-pool-lock';
-        lockTag.textContent = `${card.unlockTrophies} Trophies`;
-        selectBtn.appendChild(lockTag);
+        const lockChip = document.createElement('span');
+        lockChip.className = 'sf-pool-chip is-lock';
+        lockChip.textContent = `${card.unlockTrophies} Sigils`;
+        tile.appendChild(lockChip);
       } else if (selected) {
-        const badge = document.createElement('div');
-        badge.className = 'sf-pool-selected-tag';
-        badge.textContent = 'In Deck';
-        selectBtn.appendChild(badge);
+        const deckChip = document.createElement('span');
+        deckChip.className = 'sf-pool-chip is-deck';
+        deckChip.textContent = 'In Deck';
+        tile.appendChild(deckChip);
       }
 
-      selectBtn.addEventListener('click', () => toggleCard(card.id));
-      tile.appendChild(selectBtn);
-
-      if (!locked) {
-        const upgBox = document.createElement('div');
-        upgBox.className = 'sf-pool-upgrade';
-
-        if (!upgradable) {
-          const note = document.createElement('div');
-          note.className = 'sf-upg-meta';
-          note.textContent = 'Utility (No upgrade)';
-          upgBox.appendChild(note);
-        } else if (prog.level >= maxCardLevel) {
-          const note = document.createElement('div');
-          note.className = 'sf-upg-meta is-max';
-          note.textContent = `Lv ${prog.level} • MAX`;
-          upgBox.appendChild(note);
-        } else {
-          const nextCost = upgradeCosts[prog.level + 1];
-          const nextVal = getScaledValue(baseCard.value, prog.level + 1, baseCard.effectType);
-          const canAfford = Boolean(nextCost && prog.copies >= nextCost.copies && currentGold >= nextCost.gold);
-
-          const meta = document.createElement('div');
-          meta.className = 'sf-upg-meta';
-          meta.textContent = `Lv ${prog.level} • ${prog.copies}/${nextCost.copies} copies`;
-          upgBox.appendChild(meta);
-
-          const nextLine = document.createElement('div');
-          nextLine.className = 'sf-upg-next';
-          nextLine.textContent = `Next: ${card.value}→${nextVal} • ${nextCost.gold}g`;
-          upgBox.appendChild(nextLine);
-
-          const upgBtn = document.createElement('button');
-          upgBtn.type = 'button';
-          upgBtn.className = 'sf-upg-btn';
-          upgBtn.dataset.upgradeId = String(card.id);
-          upgBtn.disabled = !canAfford || upgrading;
-          upgBtn.textContent = canAfford ? `Upgrade Lv ${prog.level + 1}` : 'Upgrade';
-          upgBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openUpgradeModal(card.id);
-          });
-          upgBox.appendChild(upgBtn);
-        }
-
-        tile.appendChild(upgBox);
-      }
-
+      tile.addEventListener('click', () => inspectCard(card.id, true));
       poolEl.appendChild(tile);
+    }
+
+    if (poolScrollbar) {
+      poolScrollbar.setElement(activeElement);
     }
   }
 
   function render() {
     renderSlots();
     renderPool();
+    renderDetails();
   }
 
   filterBtns.forEach((btn) => {
@@ -369,26 +454,33 @@
         other.classList.toggle('is-active', active);
         other.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
+      poolEl.scrollTop = 0;
       renderPool();
     });
   });
 
+  if (closeDetailsBtn) closeDetailsBtn.addEventListener('click', () => setSheetOpen(false));
+  if (detailsBackdrop) detailsBackdrop.addEventListener('click', () => setSheetOpen(false));
   cancelUpgradeBtn.addEventListener('click', closeUpgradeModal);
   confirmUpgradeBtn.addEventListener('click', confirmUpgrade);
   modalEl.addEventListener('click', (e) => {
     if (e.target === modalEl) closeUpgradeModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !modalEl.classList.contains('hidden')) {
-      closeUpgradeModal();
+    if (e.key === 'Escape') {
+      if (!modalEl.classList.contains('hidden')) closeUpgradeModal();
+      else setSheetOpen(false);
     }
+  });
+  window.addEventListener('resize', () => {
+    if (!isMobileLayout()) setSheetOpen(false);
   });
 
   formEl.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (saving) return;
     if (selectedIds.length !== DECK_SIZE) {
-      setStatus(`Select exactly ${DECK_SIZE} cards before saving.`, 'error');
+      setStatus(`Select ${DECK_SIZE} cards before saving.`, 'error');
       return;
     }
 

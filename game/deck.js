@@ -41,7 +41,7 @@ function validateDeckIds(cardIds, bestTrophies = 0) {
       return { ok: false, error: `Card ID ${rawId} does not exist.` };
     }
     if (card.unlockTrophies > safeBest) {
-      return { ok: false, error: `${card.name} requires ${card.unlockTrophies} best trophies.` };
+      return { ok: false, error: `${card.name} requires ${card.unlockTrophies} best sigils.` };
     }
     seen.add(rawId);
     cards.push(cloneCard(card));

@@ -13,15 +13,15 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 ## Features
 
 - **Server-authoritative combat:** All card validation, mana, shields, burn, sudden death, turn timers, Rune Clash toss, and win checks run on the server.
-- **80 elemental cards:** 20 each of Fire, Water, Earth, and Air, with 8 starter cards and 72 cards unlocked in tiers from 100 to 1,200 `best_trophies` (losing never re-locks cards).
+- **80 elemental cards:** 20 each of Fire, Water, Earth, and Air, with 8 starter cards and 72 cards unlocked in tiers from 100 to 1,200 best sigils (`best_trophies` column — losing never re-locks cards).
 - **Deck builder (`/deck`):** Build and save an 8-card deck (shuffled and doubled to 16 in combat), filter by element, view average mana, and upgrade cards from Level 1 to Level 5.
 - **Card levels & upgrades:** Levels 1–5 add 8% of base value per level for `DAMAGE`, `HEAL`, `SHIELD`, `PIERCE`, `DRAIN`, and `BURN` (`DRAW` and `MANA` cannot be upgraded). Costs to reach Lv 2/3/4/5: 2/4/10/20 copies and 50/150/400/1000 gold.
-- **Trophy-based matchmaking:** Pairs humans within 100 trophies, widening by 100 every 3 seconds, with a Cancel button (`LEAVE_QUEUE`).
-- **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`) with an ordinary gamer username, saved deck, and trophy-scaled card levels. These matches count as real ranked duels (trophies, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`) with no rating or database changes.
-- **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher trophies, then randomly.
+- **Sigil-based matchmaking:** Pairs humans within 100 sigils, widening by 100 every 3 seconds, with a Cancel button (`LEAVE_QUEUE`).
+- **Ranked bot fallback & practice mode:** After 10 seconds with no human opponent, ranked matchmaking pairs you against a computer-controlled player from the database (`is_bot = TRUE`) with an ordinary gamer username, saved deck, and sigil-scaled card levels. These matches count as real ranked duels (sigils, gold, card copies, chests, and match history). Practice mode (`Practice vs Bot`) pits you against one of 4 named bots (`Yashswani`, `Aggressor`, `Guardian`, `Healer`) with no rating or database changes.
+- **Rune Clash first-turn toss:** 5 runes (`FIRE`, `AIR`, `EARTH`, `WATER`, `AETHER`), each beating the next two cyclically; ties break by higher sigils, then randomly.
 - **30-second turn timer:** Human turns have a 30-second countdown (red in the last 10 seconds). Three consecutive timeouts by one player forfeit the match.
 - **Sudden death:** Starting at turn 40, the player starting a turn takes 5 shield-ignoring damage, increasing by 5 every 2 turns.
-- **5 trophy arenas:** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100). Matches use the arena theme of the higher-trophy player.
+- **5 sigil arenas:** Ember Hollow (0), Tidal Citadel (200), Emerald Ruins (500), Crimson Forge (800), and Astral Sanctum (1100). Matches use the arena theme of the higher-sigil player.
 - **Timed reward chests:** Ranked wins drop a chest into one of 4 slots (`Wooden` 60% / 15m, `Silver` 25% / 1h, `Golden` 12% / 3h, `Magic` 3% / 8h). Only one chest unlocks at a time; unlocking and opening are validated server-side with row locks and server timestamps.
 - **Leaderboard & player profiles:** Top 50 leaderboard (`/leaderboard`) with rank titles, win rates, viewer highlight, pinned rank row outside top 50, and player profiles (`/player/:id`) showing stats, battle deck, and last 20 matches.
 - **Battle log & custom VFX:** Original inline SVG art for all 80 cards, animated spell effects, burn ticks, floating numbers, `prefers-reduced-motion` support, and a History drawer showing both recent cards and a 50-entry battle log.
@@ -43,7 +43,7 @@ A real-time, mobile-first 1v1 elemental card duel game built with Node.js, Expre
 
 - Starting HP: 100, starting mana: 1 (grows by +1 per turn up to 10), starting hand: 3 cards (hand limit 5).
 - Decks contain 8 unique unlocked cards, doubled and shuffled to 16 at match start. Empty decks reshuffle the discard pile without doubling.
-- Ranked wins award +30 trophies, 50 gold, 4 card copies (split over 2 random unlocked upgradable cards), and a reward chest if a slot is free. Ranked losses deduct up to 20 trophies (never below 0).
+- Ranked wins award +30 sigils, 50 gold, 4 card copies (split over 2 random unlocked upgradable cards), and a reward chest if a slot is free. Ranked losses deduct up to 20 sigils (never below 0).
 - Auto-pass advances the turn if a player has no playable card (capped at 2 consecutive skips).
 - Ranked bot matches note: ranked matchmaking may pair you against computer-controlled players that use ordinary gamer usernames. Disconnecting from a ranked match (including against a ranked bot) forfeits after a 5-second grace period.
 

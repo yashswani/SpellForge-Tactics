@@ -7,10 +7,10 @@
   <link rel="stylesheet" href="/css/menu.css">
 </head>
 <body class="sf-menu-body">
-  <main class="sf-menu-shell">
+  <main class="sf-menu-shell sf-lb-shell">
     <section class="sf-menu-panel sf-lb-panel" aria-label="Leaderboard">
       <div class="sf-lb-header">
-        <a href="/lobby" class="sf-btn sf-btn-ghost" aria-label="Back to Lobby">Back</a>
+        <a href="/lobby" class="sf-btn sf-btn-ghost sf-lb-back" aria-label="Back to Lobby">Back</a>
         <div class="sf-lb-title-group">
           <h1 class="sf-lb-title">Leaderboard</h1>
           <p class="sf-lb-subtitle">Top 50 Wizards</p>
@@ -24,37 +24,59 @@
           <p>Be the first wizard to claim victory in the Arena!</p>
         </div>
       <% } else { %>
+        <%
+          const podium = players.slice(0, 3);
+          const rest = players.slice(3);
+          const podiumOrder = [];
+          if (podium[1]) podiumOrder.push(podium[1]);
+          if (podium[0]) podiumOrder.push(podium[0]);
+          if (podium[2]) podiumOrder.push(podium[2]);
+        %>
+
+        <div class="sf-lb-podium" aria-label="Top three wizards">
+          <% podiumOrder.forEach((p) => { %>
+            <div class="sf-podium-card is-rank-<%= p.rank %><%= p.isViewer ? ' is-viewer' : '' %>">
+              <span class="sf-podium-rank">#<%= p.rank %></span>
+              <a href="/player/<%= p.id %>" class="sf-podium-name sf-profile-link"><%= p.username %></a>
+              <span class="sf-podium-title"><%= p.title %></span>
+              <span class="sf-podium-sigils">
+                <svg class="sf-sigil-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.28)"/>
+                  <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
+                </svg>
+                <%= p.trophies %>
+              </span>
+              <span class="sf-podium-wr"><%= p.winRate %>% WR</span>
+            </div>
+          <% }); %>
+        </div>
+
         <div class="sf-lb-row-head sf-lb-grid" aria-hidden="true">
           <span>Rank</span>
           <span>Wizard</span>
-          <span class="sf-text-right">Trophies</span>
+          <span class="sf-text-right">Sigils</span>
           <span class="sf-text-right">W/L • %</span>
         </div>
 
-        <div class="sf-lb-scroll" role="list">
-          <% players.forEach((player) => { %>
-            <%
-              let rowClass = 'sf-lb-row sf-lb-grid';
-              if (player.rank === 1) rowClass += ' is-rank-1';
-              else if (player.rank === 2) rowClass += ' is-rank-2';
-              else if (player.rank === 3) rowClass += ' is-rank-3';
-              if (player.isViewer) rowClass += ' is-viewer';
-            %>
-            <div class="<%= rowClass %>" role="listitem">
-              <span class="sf-lb-rank">#<%= player.rank %></span>
-              <div class="sf-lb-player-cell">
-                <a href="/player/<%= player.id %>" class="sf-lb-name sf-profile-link"><%= player.username %></a>
-                <span class="sf-lb-title-badge"><%= player.title %></span>
+        <div class="sf-sb-wrap sf-lb-scroll-wrap">
+          <div class="sf-lb-scroll" role="list" data-sf-scrollbar="static">
+            <% rest.forEach((player) => { %>
+              <div class="sf-lb-row sf-lb-grid<%= player.isViewer ? ' is-viewer' : '' %>" role="listitem">
+                <span class="sf-lb-rank">#<%= player.rank %></span>
+                <div class="sf-lb-player-cell">
+                  <a href="/player/<%= player.id %>" class="sf-lb-name sf-profile-link"><%= player.username %></a>
+                  <span class="sf-lb-title-badge"><%= player.title %></span>
+                </div>
+                <span class="sf-lb-trophies"><%= player.trophies %></span>
+                <div class="sf-lb-stats-cell">
+                  <span class="sf-lb-wl">
+                    <span class="sf-lb-w"><%= player.wins %></span>/<span class="sf-lb-l"><%= player.losses %></span>
+                  </span>
+                  <span class="sf-lb-winrate"><%= player.winRate %>%</span>
+                </div>
               </div>
-              <span class="sf-lb-trophies"><%= player.trophies %></span>
-              <div class="sf-lb-stats-cell">
-                <span class="sf-lb-wl">
-                  <span class="sf-lb-w"><%= player.wins %></span>/<span class="sf-lb-l"><%= player.losses %></span>
-                </span>
-                <span class="sf-lb-winrate"><%= player.winRate %>%</span>
-              </div>
-            </div>
-          <% }); %>
+            <% }); %>
+          </div>
         </div>
 
         <% if (viewerRow) { %>
@@ -94,10 +116,9 @@
         <span>Deck</span>
       </a>
       <a href="/leaderboard" class="sf-nav-item is-active" aria-current="page">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
-          <path d="M12 15v5"/>
-          <path d="M8 20h8"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12,2 20,12 12,22 4,12" fill="rgba(192,132,252,0.2)"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
         </svg>
         <span>Leaderboard</span>
       </a>
@@ -111,5 +132,7 @@
       </a>
     </nav>
   </main>
+
+  <script src="/js/scrollbar.js"></script>
 </body>
 </html>
