@@ -15,9 +15,23 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  function getEffectIconSvg(effectType) {
+    if (effectType === 'DAMAGE') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z" fill="#fb7185"/></svg>';
+    }
+    if (effectType === 'HEAL') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#4ade80"/></svg>';
+    }
+    if (effectType === 'SHIELD') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3.5v6c0 5-3.4 9.2-8 10.5-4.6-1.3-8-5.5-8-10.5v-6L12 2z" fill="#38bdf8"/></svg>';
+    }
+    return '';
+  }
+
   function buildCardElement(card, extraClasses) {
     const el = document.createElement('div');
     const element = card && card.element ? String(card.element).toUpperCase() : 'AIR';
+    const effectType = card && card.effectType ? String(card.effectType).toUpperCase() : '';
     el.className = `sf-card ${extraClasses || ''}`.trim();
     el.dataset.element = element;
 
@@ -49,17 +63,27 @@
 
     const effectLabel = document.createElement('span');
     effectLabel.className = 'sf-card-effect';
-    effectLabel.textContent = (card && card.effectType) || '';
+    effectLabel.textContent = effectType;
 
     meta.appendChild(elemLabel);
     meta.appendChild(effectLabel);
+
+    const valueRow = document.createElement('div');
+    valueRow.className = 'sf-card-value-row';
+
+    const icon = document.createElement('span');
+    icon.className = 'sf-card-effect-icon';
+    icon.innerHTML = getEffectIconSvg(effectType);
 
     const value = document.createElement('div');
     value.className = 'sf-card-value';
     value.textContent = card && card.value !== undefined ? card.value : '';
 
+    valueRow.appendChild(icon);
+    valueRow.appendChild(value);
+
     footer.appendChild(meta);
-    footer.appendChild(value);
+    footer.appendChild(valueRow);
 
     el.appendChild(mana);
     el.appendChild(name);

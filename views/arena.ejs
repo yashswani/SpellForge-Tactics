@@ -124,8 +124,8 @@
         </div>
       </div>
 
-      <!-- Two Facing Original Inline SVG Mages -->
-      <div class="sf-mages">
+      <!-- Battlefield Stage: Mages + Reserved Card Zone -->
+      <div class="sf-bf-stage">
         <div id="playerMage" class="sf-mage-slot" aria-label="Your mage">
           <div class="sf-mage-aura"></div>
           <svg class="sf-mage-svg" viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -162,6 +162,16 @@
             <polygon points="122,22 132,40 122,58 112,40" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
             <circle cx="122" cy="40" r="5" fill="#ffffff"/>
           </svg>
+        </div>
+
+        <div id="cardZone" class="sf-card-zone">
+          <div id="playStage" class="sf-reveal-overlay">
+            <div id="revealArea" class="sf-reveal-area-inner">
+              <div id="revealLabel" class="sf-reveal-label"></div>
+              <div id="revealSlot"></div>
+            </div>
+          </div>
+          <div id="previewOverlay" class="sf-preview-overlay"></div>
         </div>
 
         <div id="opponentMage" class="sf-mage-slot" aria-label="Opponent mage">
@@ -202,17 +212,6 @@
           </svg>
         </div>
       </div>
-
-      <!-- Non-Shifting Reveal Overlay for Played Cards -->
-      <div id="playStage" class="sf-reveal-overlay">
-        <div id="revealArea" class="flex flex-col items-center justify-center">
-          <div id="revealLabel" class="sf-reveal-label"></div>
-          <div id="revealSlot"></div>
-        </div>
-      </div>
-
-      <!-- Non-Shifting Preview Overlay for Hover / First Tap -->
-      <div id="previewOverlay" class="sf-preview-overlay"></div>
     </section>
 
     <!-- Bottom Player Dock -->
@@ -311,41 +310,6 @@
       }
     });
 
-    function layoutHandFan() {
-      const hand = document.getElementById('playerHand');
-      const cards = Array.from(hand.querySelectorAll('.sf-card'));
-      const count = cards.length;
-      if (count === 0) return;
-
-      const available = Math.max(0, hand.clientWidth - 6);
-      const cardWidth = cards[0].offsetWidth || 92;
-      const desiredGap = 8;
-      const neededNoOverlap = count * cardWidth + (count - 1) * desiredGap;
-
-      let marginLeft = desiredGap;
-      let isFanned = false;
-      if (count > 1 && neededNoOverlap > available) {
-        marginLeft = Math.floor((available - count * cardWidth) / (count - 1));
-        isFanned = marginLeft < 0;
-      }
-
-      const mid = (count - 1) / 2;
-      cards.forEach((el, idx) => {
-        el.style.marginLeft = idx === 0 ? '0px' : `${marginLeft}px`;
-        el.style.zIndex = String(idx + 1);
-        if (isFanned) {
-          const offset = idx - mid;
-          el.style.setProperty('--fan-rot', `${(offset * 2.2).toFixed(2)}deg`);
-          el.style.setProperty('--fan-y', `${(Math.abs(offset) * 2.5).toFixed(1)}px`);
-        } else {
-          el.style.setProperty('--fan-rot', '0deg');
-          el.style.setProperty('--fan-y', '0px');
-        }
-      });
-    }
-
-    window.addEventListener('resize', layoutHandFan);
-
     function renderManaCrystals(mana, maxMana) {
       const container = document.getElementById('manaCrystals');
       container.innerHTML = '';
@@ -435,10 +399,20 @@
         document.getElementById('playerManaText').textContent = `${myState.mana} / ${myState.maxMana}`;
         renderManaCrystals(myState.mana, myState.maxMana);
 
-        // Render Single-Row Hand Cards
+        // Render 5 Fixed Hand Slots (never resizes dock or battlefield)
         const handContainer = document.getElementById('playerHand');
         handContainer.innerHTML = '';
-        myState.hand.forEach((card, index) => {
+        for (let index = 0; index < 5; index++) {
+          const slot = document.createElement('div');
+          const card = myState.hand[index];
+          if (!card) {
+            slot.className = 'sf-hand-slot is-empty';
+            slot.setAttribute('aria-hidden', 'true');
+            handContainer.appendChild(slot);
+            continue;
+          }
+
+          slot.className = 'sf-hand-slot';
           const affordable = myState.mana >= card.manaCost;
           if (affordable) hasAffordableCard = true;
 
@@ -508,9 +482,9 @@
             });
           }
 
-          handContainer.appendChild(cardEl);
-        });
-        layoutHandFan();
+          slot.appendChild(cardEl);
+          handContainer.appendChild(slot);
+        }
       }
 
       // Render Opponent Info
