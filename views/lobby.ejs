@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lobby - SpellForge Tactics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #0B0C10; color: #E5E5E5; }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div class="bg-[#1F2833] rounded-xl p-8 w-full max-w-md text-center border-2 border-transparent hover:border-[#A855F7] transition-shadow shadow-lg" style="box-shadow: 0 0 15px #A855F7;">
+    <h1 class="text-3xl font-bold text-white mb-2">SpellForge Tactics</h1>
+    <h2 class="text-xl text-gray-300 mb-4">Welcome, <%= username %>!</h2>
+    <!-- Stats Panel -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+      <div class="bg-[#FF2E63] rounded-lg p-4 text-white">
+        <p class="text-sm">Arcane Rating</p>
+        <p class="text-2xl font-semibold"><%= arcane_rating %></p>
+      </div>
+      <div class="bg-[#3B82F6] rounded-lg p-4 text-white">
+        <p class="text-sm">Wins</p>
+        <p class="text-2xl font-semibold"><%= wins %></p>
+      </div>
+      <div class="bg-[#3B82F6] rounded-lg p-4 text-white">
+        <p class="text-sm">Losses</p>
+        <p class="text-2xl font-semibold"><%= losses %></p>
+      </div>
+    </div>
+    <button id="findMatchBtn" class="bg-[#A855F7] hover:bg-[#9333EA] text-white font-bold py-2 px-4 rounded transition-colors mb-4 w-full">
+      Find Match
+    </button>
+    <div class="flex justify-between text-sm">
+      <a href="/leaderboard" class="text-[#A855F7] hover:underline">Leaderboard</a>
+      <a href="/logout" class="text-[#A855F7] hover:underline">Logout</a>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const currentUserId = <%= JSON.stringify(userId) %>;
+    const currentUsername = "<%= username %>";
+
+    const findMatchBtn = document.getElementById('findMatchBtn');
+
+    findMatchBtn.addEventListener('click', () => {
+      findMatchBtn.disabled = true;
+      findMatchBtn.textContent = 'Searching for opponent...';
+      findMatchBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      socket.emit('JOIN_QUEUE', {
+        userId: currentUserId,
+        username: currentUsername
+      });
+    });
+
+    socket.on('DUEL_STARTED', (duelState) => {
+      sessionStorage.setItem('currentRoomId', duelState.roomId);
+      sessionStorage.setItem('currentDuelState', JSON.stringify(duelState));
+      window.location.href = '/arena';
+    });
+  </script>
+</body>
+</html>
