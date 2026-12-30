@@ -77,11 +77,21 @@ let queue = [];
 const activeDuels = {};
 
 function initGameSockets(io) {
+  io.use((socket, next) => {
+    const session = socket.request.session;
+    if (!session || !session.userId) {
+      return next(new Error('Unauthorized'));
+    }
+    socket.userId = session.userId;
+    socket.username = session.username;
+    next();
+  });
+
   io.on('connection', (socket) => {
 
-    socket.on('JOIN_QUEUE', ({ userId, username }) => {
-      socket.userId = userId;
-      socket.username = username;
+    socket.on('JOIN_QUEUE', () => {
+      const userId = socket.userId;
+      const username = socket.username;
 
       // Prevent duplicate queue entries for the same socket or user
       if (queue.some(p => p.socketId === socket.id || p.userId === userId)) {
@@ -148,18 +158,17 @@ function initGameSockets(io) {
       }
     });
 
-    socket.on('REJOIN_ROOM', ({ roomId, userId, username }) => {
-      socket.userId = userId;
-      socket.username = username;
+    socket.on('REJOIN_ROOM', (payload) => {
+      const roomId = payload && payload.roomId;
 
       const duel = activeDuels[roomId];
-      if (!duel) {
+      if (!duel || !duel.playerIds.includes(socket.userId)) {
         return socket.emit('ROOM_NOT_FOUND');
       }
 
       // Update duel to track current active socketId for this player
-      if (duel.players[userId]) {
-        duel.players[userId].socketId = socket.id;
+      if (duel.players[socket.userId]) {
+        duel.players[socket.userId].socketId = socket.id;
       }
 
       // Cancel pending disconnect timeout if rejoining within grace period
