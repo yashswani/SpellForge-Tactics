@@ -75,6 +75,35 @@ function checkAndAutoPass(duel) {
 
 let queue = [];
 const activeDuels = {};
+const disconnectTimers = new Map();
+
+async function finishDuel(roomId, duel, winnerId, loserId) {
+  delete activeDuels[roomId];
+  for (const id of duel.playerIds) {
+    const key = `${roomId}:${id}`;
+    if (disconnectTimers.has(key)) {
+      clearTimeout(disconnectTimers.get(key));
+      disconnectTimers.delete(key);
+    }
+  }
+
+  try {
+    await pool.query(
+      'UPDATE users SET wins = wins + 1, arcane_rating = arcane_rating + 25 WHERE id = $1',
+      [winnerId]
+    );
+    await pool.query(
+      'UPDATE users SET losses = losses + 1 WHERE id = $1',
+      [loserId]
+    );
+    await pool.query(
+      'INSERT INTO match_history (winner_id, loser_id, turns_played) VALUES ($1, $2, $3)',
+      [winnerId, loserId, duel.turnNumber]
+    );
+  } catch (err) {
+    console.error('Error updating match history in DB:', err);
+  }
+}
 
 function initGameSockets(io) {
   io.use((socket, next) => {
@@ -171,10 +200,11 @@ function initGameSockets(io) {
         duel.players[socket.userId].socketId = socket.id;
       }
 
-      // Cancel pending disconnect timeout if rejoining within grace period
-      if (duel.pendingDisconnectTimeout) {
-        clearTimeout(duel.pendingDisconnectTimeout);
-        delete duel.pendingDisconnectTimeout;
+      // Cancel pending disconnect timeout for this player if rejoining within grace period
+      const timerKey = `${roomId}:${socket.userId}`;
+      if (disconnectTimers.has(timerKey)) {
+        clearTimeout(disconnectTimers.get(timerKey));
+        disconnectTimers.delete(timerKey);
       }
 
       socket.join(roomId);
@@ -233,24 +263,7 @@ function initGameSockets(io) {
           duelState: duel
         });
 
-        try {
-          await pool.query(
-            'UPDATE users SET wins = wins + 1, arcane_rating = arcane_rating + 25 WHERE id = $1',
-            [player.userId]
-          );
-          await pool.query(
-            'UPDATE users SET losses = losses + 1 WHERE id = $1',
-            [opponent.userId]
-          );
-          await pool.query(
-            'INSERT INTO match_history (winner_id, loser_id, turns_played) VALUES ($1, $2, $3)',
-            [player.userId, opponent.userId, duel.turnNumber]
-          );
-        } catch (err) {
-          console.error('Error updating match history in DB:', err);
-        } finally {
-          delete activeDuels[roomId];
-        }
+        await finishDuel(roomId, duel, player.userId, opponent.userId);
       } else {
         // Auto end turn if active player has no playable cards
         checkAndAutoPass(duel);
@@ -276,7 +289,7 @@ function initGameSockets(io) {
 
     socket.on('disconnect', () => {
       // Remove player from queue if waiting
-      queue = queue.filter(p => p.socketId !== socket.id && p.userId !== socket.userId);
+      queue = queue.filter(p => p.socketId !== socket.id);
 
       // Clean up active duels if active player disconnects mid-game
       for (const roomId in activeDuels) {
@@ -287,19 +300,45 @@ function initGameSockets(io) {
         if (player && player.socketId === socket.id) {
           const disconnectedUserId = socket.userId;
           const disconnectedUsername = socket.username;
+          const timerKey = `${roomId}:${disconnectedUserId}`;
 
-          // Clear any existing pending timeout on this duel
-          if (duel.pendingDisconnectTimeout) {
-            clearTimeout(duel.pendingDisconnectTimeout);
+          // Clear any existing pending timeout for this player
+          if (disconnectTimers.has(timerKey)) {
+            clearTimeout(disconnectTimers.get(timerKey));
           }
 
-          duel.pendingDisconnectTimeout = setTimeout(() => {
-            io.to(roomId).emit('OPPONENT_DISCONNECTED', {
-              disconnectedUserId,
-              disconnectedUsername
-            });
-            delete activeDuels[roomId];
+          const timer = setTimeout(() => {
+            if (disconnectTimers.get(timerKey) === timer) {
+              disconnectTimers.delete(timerKey);
+            }
+            if (activeDuels[roomId] !== duel) return;
+
+            const opponentId = duel.playerIds.find(id => id !== disconnectedUserId);
+            const opponent = duel.players[opponentId];
+            const opponentTimerKey = `${roomId}:${opponentId}`;
+            const opponentPresent =
+              opponent &&
+              !disconnectTimers.has(opponentTimerKey) &&
+              io.sockets.sockets.has(opponent.socketId);
+
+            if (opponentPresent) {
+              io.to(roomId).emit('OPPONENT_DISCONNECTED', {
+                disconnectedUserId,
+                disconnectedUsername
+              });
+              finishDuel(roomId, duel, opponentId, disconnectedUserId);
+            } else {
+              delete activeDuels[roomId];
+              for (const id of duel.playerIds) {
+                const key = `${roomId}:${id}`;
+                if (disconnectTimers.has(key)) {
+                  clearTimeout(disconnectTimers.get(key));
+                  disconnectTimers.delete(key);
+                }
+              }
+            }
           }, 5000);
+          disconnectTimers.set(timerKey, timer);
         }
       }
     });
