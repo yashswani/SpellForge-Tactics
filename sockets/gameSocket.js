@@ -77,6 +77,46 @@ let queue = [];
 const activeDuels = {};
 const disconnectTimers = new Map();
 
+function getPlayerView(duel, viewerId) {
+  const players = {};
+  for (const id of duel.playerIds) {
+    const p = duel.players[id];
+    const isViewer = id === viewerId;
+    players[id] = {
+      userId: p.userId,
+      username: p.username,
+      hp: p.hp,
+      maxHp: p.maxHp,
+      shield: p.shield,
+      mana: p.mana,
+      maxMana: p.maxMana,
+      handCount: p.hand.length,
+      deckCount: p.deck.length,
+      discardCount: p.discardPile.length,
+      hand: isViewer ? p.hand.map(card => ({ ...card })) : [],
+      deck: [],
+      discardPile: []
+    };
+  }
+
+  return {
+    roomId: duel.roomId,
+    turnOwner: duel.turnOwner,
+    turnNumber: duel.turnNumber,
+    playerIds: [...duel.playerIds],
+    players
+  };
+}
+
+function emitState(io, duel, eventName) {
+  for (const id of duel.playerIds) {
+    const player = duel.players[id];
+    if (player && player.socketId) {
+      io.to(player.socketId).emit(eventName, getPlayerView(duel, id));
+    }
+  }
+}
+
 async function finishDuel(roomId, duel, winnerId, loserId) {
   delete activeDuels[roomId];
   for (const id of duel.playerIds) {
@@ -183,7 +223,7 @@ function initGameSockets(io) {
         if (s1) s1.join(roomId);
         if (s2) s2.join(roomId);
 
-        io.to(roomId).emit('DUEL_STARTED', duelState);
+        emitState(io, duelState, 'DUEL_STARTED');
       }
     });
 
@@ -208,10 +248,13 @@ function initGameSockets(io) {
       }
 
       socket.join(roomId);
-      socket.emit('STATE_UPDATED', duel);
+      socket.emit('STATE_UPDATED', getPlayerView(duel, socket.userId));
     });
 
-    socket.on('PLAY_CARD', async ({ roomId, cardIndex }) => {
+    socket.on('PLAY_CARD', async (payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      const { roomId, cardIndex } = payload;
+
       const duel = activeDuels[roomId];
       if (!duel) return;
       if (duel.turnOwner !== socket.userId) return;
@@ -219,7 +262,7 @@ function initGameSockets(io) {
       const player = duel.players[socket.userId];
       if (!player) return;
 
-      if (cardIndex < 0 || cardIndex >= player.hand.length) return;
+      if (!Number.isInteger(cardIndex) || cardIndex < 0 || cardIndex >= player.hand.length) return;
       const card = player.hand[cardIndex];
       if (player.mana < card.manaCost) return;
 
@@ -259,8 +302,7 @@ function initGameSockets(io) {
           winnerId: player.userId,
           winnerName: player.username,
           loserId: opponent.userId,
-          loserName: opponent.username,
-          duelState: duel
+          loserName: opponent.username
         });
 
         await finishDuel(roomId, duel, player.userId, opponent.userId);
@@ -268,11 +310,14 @@ function initGameSockets(io) {
         // Auto end turn if active player has no playable cards
         checkAndAutoPass(duel);
 
-        io.to(roomId).emit('STATE_UPDATED', duel);
+        emitState(io, duel, 'STATE_UPDATED');
       }
     });
 
-    socket.on('END_TURN', ({ roomId }) => {
+    socket.on('END_TURN', (payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      const { roomId } = payload;
+
       const duel = activeDuels[roomId];
       if (!duel) return;
       if (duel.turnOwner !== socket.userId) return;
@@ -284,7 +329,7 @@ function initGameSockets(io) {
     Object.values(duel.players).forEach(p => {
       console.log(`[CARD COUNT] ${p.username}: hand=${p.hand.length} deck=${p.deck.length} discard=${p.discardPile.length} total=${p.hand.length + p.deck.length + p.discardPile.length}`);
     });
-    io.to(roomId).emit('STATE_UPDATED', duel);
+    emitState(io, duel, 'STATE_UPDATED');
     });
 
     socket.on('disconnect', () => {
@@ -349,5 +394,6 @@ function initGameSockets(io) {
 module.exports = {
   initGameSockets,
   shuffleDeck,
+  getPlayerView,
   DEFAULT_DECK
 };
