@@ -1,112 +1,17 @@
 const pool = require('../config/db');
-
-const DEFAULT_DECK = [
-  { id: 1, name: 'Fireball', element: 'FIRE', manaCost: 2, effectType: 'DAMAGE', value: 18 },
-  { id: 2, name: 'Inferno Burst', element: 'FIRE', manaCost: 5, effectType: 'DAMAGE', value: 42 },
-  { id: 3, name: 'Healing Rain', element: 'WATER', manaCost: 3, effectType: 'HEAL', value: 25 },
-  { id: 4, name: 'Tidal Wave', element: 'WATER', manaCost: 4, effectType: 'DAMAGE', value: 28 },
-  { id: 5, name: 'Earthen Rampart', element: 'EARTH', manaCost: 2, effectType: 'SHIELD', value: 20 },
-  { id: 6, name: 'Stone Barrier', element: 'EARTH', manaCost: 4, effectType: 'SHIELD', value: 45 },
-  { id: 7, name: 'Wind Slash', element: 'AIR', manaCost: 1, effectType: 'DAMAGE', value: 10 },
-  { id: 8, name: 'Cyclone Striker', element: 'AIR', manaCost: 3, effectType: 'DAMAGE', value: 24 }
-];
-
-function shuffleDeck(deck = DEFAULT_DECK) {
-  const doubled = [...deck, ...deck];
-  const cloned = JSON.parse(JSON.stringify(doubled));
-  for (let i = cloned.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
-  }
-  return cloned;
-}
-
-// Fisher‑Yates shuffle without deck doubling – used for reshuffling discard piles
-function shuffleArray(arr) {
-  const cloned = JSON.parse(JSON.stringify(arr));
-  for (let i = cloned.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
-  }
-  return cloned;
-}
-
-function advanceTurn(duel) {
-  const nextPlayerId = duel.playerIds.find(id => id !== duel.turnOwner);
-  duel.turnOwner = nextPlayerId;
-  duel.turnNumber += 1;
-
-  const nextPlayer = duel.players[nextPlayerId];
-  nextPlayer.maxMana = Math.min(10, nextPlayer.maxMana + 1);
-  nextPlayer.mana = nextPlayer.maxMana;
-
-  // Draw a card for the next player (handles reshuffle via discard pile)
-  drawCardForPlayer(nextPlayer);
-  // Diagnostic card count after turn advance
-  Object.values(duel.players).forEach(p => {
-    console.log(`[CARD COUNT] ${p.username}: hand=${p.hand.length} deck=${p.deck.length} discard=${p.discardPile.length} total=${p.hand.length + p.deck.length + p.discardPile.length}`);
-  });
-}
-
-function drawCardForPlayer(player) {
-  // If deck is empty, reshuffle discard into deck using plain shuffle (no doubling)
-  if (player.deck.length === 0 && player.discardPile && player.discardPile.length > 0) {
-    player.deck = shuffleArray(player.discardPile);
-    player.discardPile = [];
-  }
-  // Draw a single card if hand not full and deck has cards
-  if (player.hand.length < 5 && player.deck.length > 0) {
-    player.hand.push(player.deck.pop());
-  }
-}
-
-function hasPlayableCard(player) {
-  if (!player || !player.hand || player.hand.length === 0) return false;
-  return player.hand.some(card => card.manaCost <= player.mana);
-}
-
-function checkAndAutoPass(duel) {
-  let skipCount = 0;
-  while (!hasPlayableCard(duel.players[duel.turnOwner]) && skipCount < 2) {
-    advanceTurn(duel);
-    skipCount++;
-  }
-}
+const { DEFAULT_DECK } = require('../game/cards');
+const {
+  shuffleDeck,
+  getPlayerView,
+  createPlayer,
+  createDuel,
+  playCard,
+  endTurn
+} = require('../game/engine');
 
 let queue = [];
-const activeDuels = {};
+const activeDuels = Object.create(null);
 const disconnectTimers = new Map();
-
-function getPlayerView(duel, viewerId) {
-  const players = {};
-  for (const id of duel.playerIds) {
-    const p = duel.players[id];
-    const isViewer = id === viewerId;
-    players[id] = {
-      userId: p.userId,
-      username: p.username,
-      hp: p.hp,
-      maxHp: p.maxHp,
-      shield: p.shield,
-      mana: p.mana,
-      maxMana: p.maxMana,
-      handCount: p.hand.length,
-      deckCount: p.deck.length,
-      discardCount: p.discardPile.length,
-      hand: isViewer ? p.hand.map(card => ({ ...card })) : [],
-      deck: [],
-      discardPile: []
-    };
-  }
-
-  return {
-    roomId: duel.roomId,
-    turnOwner: duel.turnOwner,
-    turnNumber: duel.turnNumber,
-    playerIds: [...duel.playerIds],
-    players
-  };
-}
 
 function emitState(io, duel, eventName) {
   for (const id of duel.playerIds) {
@@ -170,51 +75,11 @@ function initGameSockets(io) {
       queue.push({ socketId: socket.id, userId, username });
 
       if (queue.length >= 2) {
-        const player1 = queue.shift();
-        const player2 = queue.shift();
+        const player1 = createPlayer(queue.shift());
+        const player2 = createPlayer(queue.shift());
 
         const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-        const deck1 = shuffleDeck();
-        const deck2 = shuffleDeck();
-
-        const hand1 = deck1.splice(0, 3);
-        const hand2 = deck2.splice(0, 3);
-
-        const duelState = {
-          roomId,
-          turnOwner: player1.userId,
-          turnNumber: 1,
-          playerIds: [player1.userId, player2.userId],
-          players: {
-            [player1.userId]: {
-              userId: player1.userId,
-              username: player1.username,
-              socketId: player1.socketId,
-              hp: 100,
-              maxHp: 100,
-              shield: 0,
-              mana: 1,
-              maxMana: 1,
-              hand: hand1,
-              deck: deck1,
-              discardPile: []
-            },
-            [player2.userId]: {
-              userId: player2.userId,
-              username: player2.username,
-              socketId: player2.socketId,
-              hp: 100,
-              maxHp: 100,
-              shield: 0,
-              mana: 1,
-              maxMana: 1,
-              hand: hand2,
-              deck: deck2,
-              discardPile: []
-            }
-          }
-        };
+        const duelState = createDuel(roomId, player1, player2);
 
         activeDuels[roomId] = duelState;
 
@@ -257,59 +122,24 @@ function initGameSockets(io) {
 
       const duel = activeDuels[roomId];
       if (!duel) return;
-      if (duel.turnOwner !== socket.userId) return;
 
-      const player = duel.players[socket.userId];
-      if (!player) return;
+      const result = playCard(duel, socket.userId, cardIndex);
+      if (!result.ok) return;
 
-      if (!Number.isInteger(cardIndex) || cardIndex < 0 || cardIndex >= player.hand.length) return;
-      const card = player.hand[cardIndex];
-      if (player.mana < card.manaCost) return;
+      if (result.winnerId !== null) {
+        const winner = duel.players[result.winnerId];
+        const loserId = duel.playerIds.find(id => id !== result.winnerId);
+        const loser = duel.players[loserId];
 
-      // Deduct mana, remove card from hand
-      player.mana -= card.manaCost;
-      player.hand.splice(cardIndex, 1);
-      player.discardPile.push(card);
-
-      // Find opponent
-      const opponentId = duel.playerIds.find(id => id !== socket.userId);
-      const opponent = duel.players[opponentId];
-
-      // Apply card effect
-      if (card.effectType === 'DAMAGE') {
-        let dmg = card.value;
-        if (opponent.shield > 0) {
-          if (opponent.shield >= dmg) {
-            opponent.shield -= dmg;
-            dmg = 0;
-          } else {
-            dmg -= opponent.shield;
-            opponent.shield = 0;
-          }
-        }
-        if (dmg > 0) {
-          opponent.hp = Math.max(0, opponent.hp - dmg);
-        }
-      } else if (card.effectType === 'HEAL') {
-        player.hp = Math.min(player.maxHp, player.hp + card.value);
-      } else if (card.effectType === 'SHIELD') {
-        player.shield += card.value;
-      }
-
-      // Check win condition
-      if (opponent.hp <= 0) {
         io.to(roomId).emit('DUEL_ENDED', {
-          winnerId: player.userId,
-          winnerName: player.username,
-          loserId: opponent.userId,
-          loserName: opponent.username
+          winnerId: winner.userId,
+          winnerName: winner.username,
+          loserId: loser.userId,
+          loserName: loser.username
         });
 
-        await finishDuel(roomId, duel, player.userId, opponent.userId);
+        await finishDuel(roomId, duel, winner.userId, loser.userId);
       } else {
-        // Auto end turn if active player has no playable cards
-        checkAndAutoPass(duel);
-
         emitState(io, duel, 'STATE_UPDATED');
       }
     });
@@ -320,16 +150,10 @@ function initGameSockets(io) {
 
       const duel = activeDuels[roomId];
       if (!duel) return;
-      if (duel.turnOwner !== socket.userId) return;
 
-      advanceTurn(duel);
-      checkAndAutoPass(duel);
+      if (!endTurn(duel, socket.userId)) return;
 
-      // Diagnostic card count after turn end
-    Object.values(duel.players).forEach(p => {
-      console.log(`[CARD COUNT] ${p.username}: hand=${p.hand.length} deck=${p.deck.length} discard=${p.discardPile.length} total=${p.hand.length + p.deck.length + p.discardPile.length}`);
-    });
-    emitState(io, duel, 'STATE_UPDATED');
+      emitState(io, duel, 'STATE_UPDATED');
     });
 
     socket.on('disconnect', () => {
@@ -394,6 +218,6 @@ function initGameSockets(io) {
 module.exports = {
   initGameSockets,
   shuffleDeck,
-  getPlayerView,
-  DEFAULT_DECK
+  DEFAULT_DECK,
+  getPlayerView
 };
